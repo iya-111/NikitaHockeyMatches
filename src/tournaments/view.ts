@@ -391,12 +391,7 @@ function goalInput(value?: number): HTMLInputElement {
   input.autocomplete = "off";
   input.value = value?.toString() ?? "";
 
-  function updateKeyboard(): void {
-    input.inputMode = window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches
-      ? "text" : "numeric";
-  }
-  updateKeyboard();
-  input.addEventListener("pointerdown", updateKeyboard);
+  input.inputMode = "numeric";
   return input;
 }
 
@@ -404,13 +399,81 @@ function readGoalInput(input: HTMLInputElement): number {
   return /^[0-9]{1,3}$/.test(input.value) ? Number(input.value) : NaN;
 }
 
-function openMatchDialog(dialog: HTMLDialogElement): void {
+function scoreKeypad(dialog: HTMLDialogElement, inputs: HTMLInputElement[]) {
+  const panel = element("div", "", "score-keypad");
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", "Цифровая панель счёта");
+  const landscape = window.matchMedia("(orientation: landscape) and (any-pointer: coarse)");
+  let active: HTMLInputElement | undefined;
+  let replaceValue = true;
+
+  function select(input: HTMLInputElement | undefined): void {
+    active?.classList.remove("score-keypad-active");
+    active = input;
+    active?.classList.add("score-keypad-active");
+    replaceValue = true;
+  }
+
+  function update(): void {
+    const useKeypad = landscape.matches;
+    const available = inputs.filter((input) => !input.disabled);
+    if (!useKeypad || !active || active.disabled) select(useKeypad ? available[0] : undefined);
+    for (const input of inputs) {
+      input.readOnly = useKeypad;
+      input.inputMode = useKeypad ? "none" : "numeric";
+    }
+    panel.hidden = !useKeypad || available.length === 0;
+    dialog.classList.toggle("match-dialog-keypad", !panel.hidden);
+  }
+
+  for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫"]) {
+    const button = element("button", key);
+    button.type = "button";
+    if (key === "⌫") button.setAttribute("aria-label", "Удалить последнюю цифру");
+    button.addEventListener("click", () => {
+      if (!active || active.disabled) return;
+      if (key === "⌫") {
+        active.value = active.value.slice(0, -1);
+      } else {
+        const value = replaceValue ? key : active.value + key;
+        if (value.length > 3) return;
+        active.value = String(Number(value));
+      }
+      replaceValue = false;
+    });
+    panel.append(button);
+  }
+
+  for (const input of inputs) {
+    const activate = () => {
+      if (landscape.matches && active !== input) select(input);
+    };
+    input.addEventListener("focus", activate);
+    input.addEventListener("pointerdown", activate);
+  }
+
+  return {
+    panel,
+    update,
+    listen(signal: AbortSignal) {
+      landscape.addEventListener("change", () => {
+        if (landscape.matches && inputs.some((input) => input === document.activeElement)) {
+          dialog.querySelector("h2")?.focus({ preventScroll: true });
+        }
+        update();
+      }, { signal });
+    },
+  };
+}
+
+function openMatchDialog(dialog: HTMLDialogElement, listen: (signal: AbortSignal) => void): void {
   const page = document.documentElement;
   const scrollY = window.scrollY;
   const route = window.location.hash;
   const viewport = window.visualViewport;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
+  listen(listeners.signal);
 
   function updateViewport(): void {
     if (!viewport) return;
@@ -516,6 +579,8 @@ function editScore(
     ];
   }
 
+  const keypad = scoreKeypad(dialog, [...inputs, nikitaGoals]);
+
   function updateFields(): void {
     const current = selectedTeams();
     const includesNikita = current.includes(nikitaTeamId);
@@ -535,6 +600,7 @@ function editScore(
         side === 0 ? "Победа первой команды" : "Победа второй команды";
     }
     nikitaLabel.hidden = nikitaGoals.disabled = !includesNikita;
+    keypad.update();
   }
   format.addEventListener("change", updateFields);
   selectors.forEach((select) => select?.addEventListener("change", updateFields));
@@ -550,7 +616,9 @@ function editScore(
   const actions = element("div", "", "match-dialog-actions");
   actions.append(cancel, submit);
   form.append(status, actions);
-  dialog.append(heading, form);
+  const content = element("div", "", "match-dialog-content");
+  content.append(form, keypad.panel);
+  dialog.append(heading, content);
 
   let startedOutside = false;
   function isBackdrop(event: MouseEvent): boolean {
@@ -607,7 +675,7 @@ function editScore(
       cancel.disabled = false;
     }
   };
-  openMatchDialog(dialog);
+  openMatchDialog(dialog, keypad.listen);
 }
 
 export function mountTournaments(container: HTMLElement): void {
