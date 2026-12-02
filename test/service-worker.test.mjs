@@ -46,7 +46,7 @@ test("Service worker precaches the Pages subpath and serves the start page offli
 
   assert.ok(cached.has(`${scope}vendor/sql-wasm.wasm`));
   assert.ok(cached.has(`${scope}icons/apple-touch-icon.png`));
-  for (const module of ["view", "model", "ekids", "arctic", "next-match"]) {
+  for (const module of ["view", "model", "ekids", "arctic", "next-match", "ranking", "placements"]) {
     assert.ok(cached.has(`${scope}tournaments/${module}.js`));
   }
   assert.equal(await (await navigation).text(), `${scope}index.html`);

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import initSqlJs from "sql.js";
-import { initializeDatabase } from "../dist/database.js";
+import { initializeDatabase, loadTournamentProgress, saveTournamentProgress } from "../dist/database.js";
 
-test("First launch persists a SQLite file and reopening preserves it", async (context) => {
+test("The SQLite migration preserves the file and tournament progress survives reopening", async (context) => {
   const sqlite = await initSqlJs();
-  let saved;
+  const legacy = new sqlite.Database();
+  legacy.run("PRAGMA user_version = 1");
+  let saved = legacy.export();
+  legacy.close();
   let writes = 0;
   let closes = 0;
   const indexedDB = {
@@ -15,6 +18,7 @@ test("First launch persists a SQLite file and reopening preserves it", async (co
           createObjectStore() {},
           transaction() {
             const transaction = {
+              abort() {},
               objectStore() {
                 return {
                   get() {
@@ -25,7 +29,8 @@ test("First launch persists a SQLite file and reopening preserves it", async (co
                     });
                     return read;
                   },
-                  add(data) {
+                  add(data) { this.put(data); },
+                  put(data) {
                     saved = data.slice();
                     writes++;
                   },
@@ -67,8 +72,27 @@ test("First launch persists a SQLite file and reopening preserves it", async (co
   assert.equal(saved, firstFile);
   const reopened = new sqlite.Database(saved);
   try {
-    assert.deepEqual(reopened.exec("PRAGMA user_version")[0].values, [[1]]);
+    assert.deepEqual(reopened.exec("PRAGMA user_version")[0].values, [[2]]);
   } finally {
     reopened.close();
   }
+
+  const empty = await loadTournamentProgress("example");
+  assert.deepEqual(empty, { results: [], choice: null });
+  const progress = {
+    results: [
+      { matchId: "first", goals: [3, 3], teams: ["our-team", null], nikitaGoals: 0 },
+      { matchId: "other-teams", teams: ["a", "b"], outcome: 0 },
+    ],
+    choice: { matchId: "second", side: 0 },
+  };
+  await saveTournamentProgress("example", empty, progress);
+  assert.deepEqual(await loadTournamentProgress("example"), progress);
+  assert.deepEqual(await loadTournamentProgress("other"), empty);
+  await assert.rejects(saveTournamentProgress("example", empty, empty), /другой вкладке/);
+  assert.deepEqual(await loadTournamentProgress("example"), progress);
+
+  saved = undefined;
+  await initializeDatabase();
+  assert.deepEqual(await loadTournamentProgress("example"), empty);
 });

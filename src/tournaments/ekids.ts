@@ -12,7 +12,7 @@ const groupRounds = [
 export const ekids: Tournament = {
   id: "ekids-2026-11-07",
   name: "EKIDS Hockey",
-  date: "2026-12-07",
+  date: "2026-11-07",
   icon: "🏒",
   nikitaTeamId: "d13-4",
   groups: [
@@ -42,5 +42,11 @@ export const ekids: Tournament = {
     match("place-5", "Матч за 5-е место", ["10:50", "11:05"], 2, winner("lower-a"), winner("lower-b")),
     match("place-1", "Матч за 1-е место", ["11:10", "11:25"], 1, winner("upper-a"), winner("upper-b")),
     match("place-3", "Матч за 3-е место", ["11:10", "11:25"], 2, loser("upper-a"), loser("upper-b")),
+  ],
+  placementStages: [
+    { kind: "placementMatch", firstPlace: 1, matchId: "place-1" },
+    { kind: "placementMatch", firstPlace: 3, matchId: "place-3" },
+    { kind: "placementMatch", firstPlace: 5, matchId: "place-5" },
+    { kind: "placementMatch", firstPlace: 7, matchId: "place-7" },
   ],
 };

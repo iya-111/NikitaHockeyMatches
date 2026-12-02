@@ -53,4 +53,9 @@ export const arctic: Tournament = {
       match(`big-${index + 1}`, "Большой кубок", time, 3, loser(`semi-${first}`), loser(`semi-${second}`)),
     ]),
   ],
+  placementStages: [
+    { kind: "roundRobin", firstPlace: 1, matchIds: ["super-1", "super-2", "super-3"] },
+    { kind: "roundRobin", firstPlace: 4, matchIds: ["big-1", "big-2", "big-3"] },
+    { kind: "roundRobin", firstPlace: 7, matchIds: ["small-1", "small-2", "small-3"] },
+  ],
 };

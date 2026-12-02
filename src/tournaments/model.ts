@@ -23,6 +23,10 @@ export interface Match {
   readonly participants: readonly [Participant, Participant];
 }
 
+export type PlacementStage =
+  | { readonly kind: "placementMatch"; readonly firstPlace: number; readonly matchId: string }
+  | { readonly kind: "roundRobin"; readonly firstPlace: number; readonly matchIds: readonly string[] };
+
 export interface Tournament {
   readonly id: string;
   readonly name: string;
@@ -31,6 +35,7 @@ export interface Tournament {
   readonly nikitaTeamId: string;
   readonly groups: readonly Group[];
   readonly matches: readonly Match[];
+  readonly placementStages: readonly PlacementStage[];
 }
 
 export const team = (teamId: string): Participant => ({ kind: "team", teamId });
@@ -52,4 +57,17 @@ export function groupMatch(
 ): Match {
   const [firstTeamId, secondTeamId] = teamIds;
   return match(`group-${rink}-${round}`, `Группа ${groupId}`, time, rink, team(firstTeamId), team(secondTeamId));
+}
+
+
+export type Side = 0 | 1;
+export type MatchOutcome = Side | "draw";
+export type MatchGoals = readonly [number, number];
+
+export function recordedOutcome(
+  result?: { readonly goals?: MatchGoals; readonly outcome?: MatchOutcome },
+): MatchOutcome | undefined {
+  if (!result?.goals) return result?.outcome;
+  const [first, second] = result.goals;
+  return first === second ? "draw" : first > second ? 0 : 1;
 }

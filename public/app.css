@@ -91,8 +91,14 @@ h1 { margin: 0; }
 .team-list { margin-block-end: 0; }
 
 .nikita-team {
-  color: #755000;
-  font-weight: 650;
+  background: #fff0d9;
+  color: #713e0e;
+  font-weight: 700;
+}
+
+.team-list .nikita-team {
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.35rem;
 }
 
 .schedule-scroll {
@@ -150,3 +156,83 @@ h1 { margin: 0; }
 }
 
 .nikita-match-team { font-weight: 650; }
+
+.schedule-table td.nikita-win { background: #d7f0db; }
+.schedule-table td.nikita-loss { background: #f9dcdc; }
+.schedule-table td.nikita-draw { background: #fff0a8; }
+
+.match-score {
+  display: block;
+  margin-block-start: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-action {
+  display: block;
+  min-height: 44px;
+  margin-block: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #aeb9c5;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #172334;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.match-dialog {
+  box-sizing: border-box;
+  width: min(24rem, 95vw);
+  border: 1px solid #aeb9c5;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #172334;
+}
+
+.match-dialog::backdrop { background: #17233480; }
+
+.match-dialog label {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+}
+
+.match-dialog input {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.placement-table {
+  width: 100%;
+  border-spacing: 0;
+  border: 1px solid #cbd3dd;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  text-align: left;
+}
+
+.placement-table th,
+.placement-table td {
+  padding: 0.65rem 0.75rem;
+  vertical-align: top;
+}
+
+.placement-table thead { background: #f6f7f9; }
+.placement-table tbody tr > * { border-block-start: 1px solid #cbd3dd; }
+.placement-table tbody th { font-weight: 400; }
+
+.placement-table .nikita-team th { font-weight: inherit; }
+
+.match-dialog select {
+  max-width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.match-score-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}

@@ -1,5 +1,6 @@
 interface SQLiteDatabase {
-  run(sql: string): void;
+  run(sql: string, parameters?: readonly string[]): void;
+  exec(sql: string, parameters?: readonly string[]): { values: (string | number | null)[][] }[];
   export(): Uint8Array;
   close(): void;
 }
