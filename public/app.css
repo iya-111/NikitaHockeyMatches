@@ -1,7 +1,7 @@
 :root {
-  color-scheme: dark;
-  background: #10233b;
-  color: #f4f8ff;
+  color-scheme: light;
+  background: #fff;
+  color: #172334;
   font-family: system-ui, sans-serif;
 }
 
@@ -17,21 +17,21 @@ main {
 
 h1 { margin: 0; }
 
-#app-version { color: #c1d3e8; }
+#app-version { color: #4b5563; }
 
 #apply-update {
   min-height: 44px;
   padding: 0.6em 1em;
   border: 0;
   border-radius: 0.5rem;
-  background: #d2e8ff;
-  color: #10233b;
+  background: #e8eef5;
+  color: #172334;
   font: inherit;
 }
 
 #apply-update:disabled { opacity: 0.65; }
 
-.muted { color: #c1d3e8; }
+.muted { color: #4b5563; }
 
 .tournament-list,
 .team-list {
@@ -43,8 +43,8 @@ h1 { margin: 0; }
 
 .tournament-card,
 .tournament-panel {
-  background: #193550;
-  border: 1px solid #45617d;
+  background: #f6f7f9;
+  border: 1px solid #cbd3dd;
   border-radius: 0.75rem;
   padding: 0.85rem 1rem;
 }
@@ -57,7 +57,7 @@ h1 { margin: 0; }
   text-decoration: none;
 }
 
-.tournament-card:hover { background: #224361; }
+.tournament-card:hover { background: #edf0f4; }
 
 .tournament-icon {
   display: inline-block;
@@ -75,7 +75,7 @@ h1 { margin: 0; }
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: #d2e8ff;
+  color: #234976;
   margin-block-end: 0.5rem;
 }
 
@@ -91,13 +91,13 @@ h1 { margin: 0; }
 .team-list { margin-block-end: 0; }
 
 .nikita-team {
-  color: #a4e8ff;
+  color: #755000;
   font-weight: 650;
 }
 
 .schedule-scroll {
   overflow-x: auto;
-  border: 1px solid #45617d;
+  border: 1px solid #cbd3dd;
   border-radius: 0.75rem;
 }
 
@@ -113,11 +113,11 @@ h1 { margin: 0; }
   vertical-align: top;
 }
 
-.schedule-table tr > * + * { border-inline-start: 1px solid #45617d; }
-.schedule-table tbody tr > * { border-block-start: 1px solid #45617d; }
+.schedule-table tr > * + * { border-inline-start: 1px solid #cbd3dd; }
+.schedule-table tbody tr > * { border-block-start: 1px solid #cbd3dd; }
 
 .schedule-table th {
-  background: #193550;
+  background: #f6f7f9;
   white-space: nowrap;
 }
 
@@ -136,19 +136,11 @@ h1 { margin: 0; }
 
 .schedule-stage {
   margin: 0 0 0.35rem;
-  color: #c1d3e8;
+  color: #4b5563;
   font-size: 0.8rem;
 }
 
 .schedule-table td.nikita-match {
-  background: #194658;
-  box-shadow: inset 0 0 0 2px #78dfff;
-}
-
-.schedule-team-label {
-  display: inline-block;
-  margin-block-start: 0.4rem;
-  color: #a4e8ff;
-  font-size: 0.8rem;
-  font-weight: 650;
+  background: #fff4cf;
+  box-shadow: inset 0 0 0 2px #b77a15;
 }

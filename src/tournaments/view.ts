@@ -134,9 +134,6 @@ function scheduleTable(tournament: Tournament): HTMLElement {
         }
         cell.append(name);
       }
-      if (cell.classList.contains("nikita-match")) {
-        cell.append(element("span", "Команда Никиты", "schedule-team-label"));
-      }
     }
   }
 
