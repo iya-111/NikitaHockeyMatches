@@ -30,3 +30,125 @@ h1 { margin: 0; }
 }
 
 #apply-update:disabled { opacity: 0.65; }
+
+.muted { color: #c1d3e8; }
+
+.tournament-list,
+.team-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tournament-card,
+.tournament-panel {
+  background: #193550;
+  border: 1px solid #45617d;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+}
+
+.tournament-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tournament-card:hover { background: #224361; }
+
+.tournament-icon {
+  display: inline-block;
+  margin-inline-end: 0.4em;
+  font-size: 1.25em;
+}
+
+.tournament-details,
+.team-list li {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.tournament-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #d2e8ff;
+  margin-block-end: 0.5rem;
+}
+
+.team-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.tournament-panel h3,
+.tournament-panel p { margin: 0 0 0.35rem; }
+
+.team-list { margin-block-end: 0; }
+
+.nikita-team {
+  color: #a4e8ff;
+  font-weight: 650;
+}
+
+.schedule-scroll {
+  overflow-x: auto;
+  border: 1px solid #45617d;
+  border-radius: 0.75rem;
+}
+
+.schedule-table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.schedule-table th,
+.schedule-table td {
+  padding: 0.6rem;
+  vertical-align: top;
+}
+
+.schedule-table tr > * + * { border-inline-start: 1px solid #45617d; }
+.schedule-table tbody tr > * { border-block-start: 1px solid #45617d; }
+
+.schedule-table th {
+  background: #193550;
+  white-space: nowrap;
+}
+
+.schedule-table th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+.schedule-table td {
+  min-width: 7rem;
+  overflow-wrap: anywhere;
+}
+
+.schedule-time { font-variant-numeric: tabular-nums; }
+
+.schedule-stage {
+  margin: 0 0 0.35rem;
+  color: #c1d3e8;
+  font-size: 0.8rem;
+}
+
+.schedule-table td.nikita-match {
+  background: #194658;
+  box-shadow: inset 0 0 0 2px #78dfff;
+}
+
+.schedule-team-label {
+  display: inline-block;
+  margin-block-start: 0.4rem;
+  color: #a4e8ff;
+  font-size: 0.8rem;
+  font-weight: 650;
+}

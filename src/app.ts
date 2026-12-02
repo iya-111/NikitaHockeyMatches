@@ -1,7 +1,9 @@
 import { initializeDatabase } from "./database.js";
 import { showRelease, watchForUpdates } from "./release.js";
+import { mountTournaments } from "./tournaments/view.js";
 
 showRelease();
+mountTournaments(document.querySelector<HTMLElement>("#tournaments")!);
 
 function reportStartupError(message: string, error: unknown): void {
   console.error(error);
