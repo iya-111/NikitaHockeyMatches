@@ -19,7 +19,23 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
+      - name: Check GitHub Pages settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          settings_url="https://github.com/${GITHUB_REPOSITORY}/settings/pages"
+          if ! build_type=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.build_type'); then
+            echo "::error::Cannot read the Pages site. Verify that Pages is available and enabled at ${settings_url}."
+            exit 1
+          fi
+          if [ "$build_type" != workflow ]; then
+            echo "::error::Select GitHub Actions as the Pages publishing source at ${settings_url}."
+            exit 1
+          fi
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
