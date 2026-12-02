@@ -17,6 +17,7 @@ export interface NextChoice {
 export interface TournamentProgress {
   results: MatchResult[];
   choice: NextChoice | null;
+  lineups?: Record<string, Teams>;
 }
 
 type Options = readonly [ReadonlySet<string>, ReadonlySet<string>];
@@ -39,10 +40,21 @@ function groupPlaces(tournament: Tournament, results: Map<string, MatchResult>):
   return places;
 }
 
-function resolveMatches(tournament: Tournament, results: Map<string, MatchResult>): Map<string, Options> {
+function participantSource(participant: Participant): [string, string | number] | null {
+  if (participant.kind === "team") return null;
+  if (participant.kind === "groupPlace") return [`group:${participant.groupId}`, participant.place];
+  return [`match:${participant.matchId}`, participant.kind];
+}
+
+function resolveMatches(tournament: Tournament, results: Map<string, MatchResult>,
+  lineups: Record<string, Teams> = {},
+) {
   const groups = groupPlaces(tournament, results);
   const options = new Map<string, Options>();
   const known = new Map<string, string>();
+  const editableOptions = new Map<string, Options>();
+  const lineupConflicts = new Set<string>();
+  const assignments: { team: string; participant: Participant; start: string; end: string }[] = [];
 
   // Сохранённый состав уточняет источник участника для следующих матчей той же ветки.
   function constrain(participant: Participant, team: string): void {
@@ -85,14 +97,44 @@ function resolveMatches(tournament: Tournament, results: Map<string, MatchResult
     const first = participantOptions(match.participants[0]);
     const second = participantOptions(match.participants[1]);
     const result = results.get(match.id);
-    const a = result?.teams[0];
-    const b = result?.teams[1];
-    options.set(match.id, [
-      a ? new Set([a]) : b ? new Set([...first].filter((team) => team !== b)) : first,
-      b ? new Set([b]) : a ? new Set([...second].filter((team) => team !== a)) : second,
+    const lineup = lineups[match.id];
+    const knownFirst = result?.teams[0];
+    const knownSecond = result?.teams[1];
+    const available: Options = [
+      knownFirst ? new Set([knownFirst]) : new Set([...first].filter((team) => team !== knownSecond)),
+      knownSecond ? new Set([knownSecond]) : new Set([...second].filter((team) => team !== knownFirst)),
+    ];
+    editableOptions.set(match.id, available);
+    const assigned = ([0, 1] as const).map((side) => {
+      const team = lineup?.[side];
+      if (!team) return null;
+      const source = participantSource(match.participants[side]);
+      const conflicts = assignments.some((entry) => {
+        if (entry.team === team && entry.start < match.end && match.start < entry.end) return true;
+        const prior = participantSource(entry.participant);
+        return source && prior && source[0] === prior[0] &&
+          ((source[1] === prior[1]) !== (entry.team === team));
+      });
+      if (!conflicts && available[side].has(team) && !(
+        available[1 - side].size === 1 && available[1 - side].has(team)
+      )) return team;
+      lineupConflicts.add(match.id);
+      return null;
+    });
+    const [a, b] = assigned;
+    options.set(match.id, a && a === b ? available : [
+      a ? new Set([a]) : b ? new Set([...available[0]].filter((team) => team !== b)) : available[0],
+      b ? new Set([b]) : a ? new Set([...available[1]].filter((team) => team !== a)) : available[1],
     ]);
+    if (a && a === b) {
+      lineupConflicts.add(match.id);
+    } else {
+      [a ?? knownFirst, b ?? knownSecond].forEach((team, side) => {
+        if (team) assignments.push({ team, participant: match.participants[side], start: match.start, end: match.end });
+      });
+    }
   }
-  return options;
+  return { options, editableOptions, lineupConflicts };
 }
 
 export function matchTeams(options: Options): Teams {
@@ -105,13 +147,13 @@ export function matchTeams(options: Options): Teams {
 
 export function scheduleProgress(tournament: Tournament, progress: TournamentProgress) {
   const results = new Map(progress.results.map((result) => [result.matchId, result]));
-  const options = resolveMatches(tournament, results);
+  const { options, editableOptions, lineupConflicts } = resolveMatches(tournament, results, progress.lineups);
   const teamId = tournament.nikitaTeamId;
   const pending = tournament.matches.filter((match) =>
     !results.has(match.id) && options.get(match.id)!.some((teams) => teams.has(teamId)));
   const lastPlayed = tournament.matches.reduce((last, match) => {
-    const result = results.get(match.id);
-    return result?.teams.includes(teamId) && match.start > last ? match.start : last;
+    const playedByNikita = results.has(match.id) && matchTeams(options.get(match.id)!).includes(teamId);
+    return playedByNikita && match.start > last ? match.start : last;
   }, "");
 
   const remaining = pending.filter((match) => match.start >= lastPlayed ||
@@ -134,7 +176,7 @@ export function scheduleProgress(tournament: Tournament, progress: TournamentPro
   const selectedOpponent = selected && opponentId && opponentId !== teamId &&
     options.get(selected.matchId)![1 - selected.side].has(opponentId) ? opponentId : undefined;
 
-  return { results, options, remaining, frontier, selected, selectedOpponent };
+  return { results, options, editableOptions, lineupConflicts, remaining, frontier, selected, selectedOpponent };
 }
 
 export function updateMatchResult(tournament: Tournament, progress: TournamentProgress, score: MatchResult) {
@@ -159,7 +201,7 @@ export function updateMatchResult(tournament: Tournament, progress: TournamentPr
     const priorIds = new Set(tournament.matches.filter((prior) => prior.start < match.start).map((prior) => prior.id));
     const priorOptions = (entries: MatchResult[]) => resolveMatches(tournament, new Map(entries
       .filter((entry) => priorIds.has(entry.matchId))
-      .map((entry) => [entry.matchId, entry]))).get(match.id)!;
+      .map((entry) => [entry.matchId, entry])), progress.lineups).options.get(match.id)!;
     const previouslyKnown = matchTeams(priorOptions(progress.results));
     const options = priorOptions(results);
     if (result.teams.some((team, side) => {
@@ -172,6 +214,31 @@ export function updateMatchResult(tournament: Tournament, progress: TournamentPr
   }
   return {
     removed,
-    progress: { results, choice: progress.choice?.matchId === score.matchId ? null : progress.choice },
+    progress: { ...progress, results, choice: progress.choice?.matchId === score.matchId ? null : progress.choice },
   };
+}
+
+export function updateMatchLineup(tournament: Tournament, progress: TournamentProgress, matchId: string, teams: Teams) {
+  const previous = scheduleProgress(tournament, progress);
+  const available = previous.editableOptions.get(matchId);
+  if (!available || (teams[0] && teams[0] === teams[1]) ||
+    teams.some((team, side) => team && (!available[side].has(team) ||
+      (available[1 - side].size === 1 && available[1 - side].has(team))))) {
+    throw new Error("Выберите разные команды из допустимых участников матча.");
+  }
+
+  const lineups = { ...progress.lineups };
+  if (teams.some(Boolean)) lineups[matchId] = teams;
+  else delete lineups[matchId];
+  const choice = progress.choice;
+  const next = {
+    ...progress,
+    lineups,
+    choice: choice?.matchId === matchId && choice.opponentId ? { matchId, side: choice.side } : choice,
+  };
+  const conflicts = scheduleProgress(tournament, next).lineupConflicts;
+  if (conflicts.has(matchId) || [...conflicts].some((id) => !previous.lineupConflicts.has(id))) {
+    throw new Error("Состав противоречит участникам другого матча.");
+  }
+  return next;
 }

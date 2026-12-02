@@ -3,7 +3,7 @@ import test from "node:test";
 import { arctic } from "../dist/tournaments/arctic.js";
 import { ekids } from "../dist/tournaments/ekids.js";
 import { finalPlacements } from "../dist/tournaments/placements.js";
-import { scheduleProgress, updateMatchResult } from "../dist/tournaments/next-match.js";
+import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult } from "../dist/tournaments/next-match.js";
 
 for (const [tournament, teamCount, matchCount, nikitaTeam] of [
   [arctic, 9, 24, "D13 Юность Б"],
@@ -304,4 +304,35 @@ test("A manually assigned EKIDS opponent is kept only while allowed by the brack
   const update = updateMatchResult(ekids, progress, score(ekids, "upper-a", [3, 1], ["d13-4", "kedr"]));
   assert.equal(update.progress.choice, null);
   assert.deepEqual(update.progress.results.at(-1).teams, ["d13-4", "kedr"]);
+});
+
+test("Two unresolved EKIDS matches keep separate lineups before scores are entered", () => {
+  const empty = { choice: null, results: [] };
+  const first = updateMatchLineup(ekids, empty, "upper-a", ["avto", "kedr"]);
+  const second = updateMatchLineup(ekids, first, "upper-b", ["d13-3", "wings"]);
+  const schedule = scheduleProgress(ekids, second);
+  assert.deepEqual(matchTeams(schedule.options.get("upper-a")), ["avto", "kedr"]);
+  assert.deepEqual(matchTeams(schedule.options.get("upper-b")), ["d13-3", "wings"]);
+  assert.equal(schedule.results.size, 0);
+  assert.throws(() => updateMatchLineup(ekids, second, "place-1", ["avto", "avto"]), /разные команды/);
+  const updated = updateMatchResult(ekids, second, { matchId: "upper-a", teams: ["avto", "kedr"], outcome: 0 });
+  assert.deepEqual(matchTeams(scheduleProgress(ekids, updated.progress).options.get("place-1")), ["avto", null]);
+  assert.deepEqual(updated.progress.lineups["upper-b"], ["d13-3", "wings"]);
+});
+
+test("An earlier result flags a lineup that no longer matches the playoff bracket", () => {
+  let progress = updateMatchLineup(ekids, { results: [], choice: null }, "place-1", ["avto", "kedr"]);
+  progress = updateMatchResult(ekids, progress, {
+    matchId: "upper-a", teams: ["avto", "d13-3"], outcome: 1,
+  }).progress;
+  const state = scheduleProgress(ekids, progress);
+  assert.equal(state.lineupConflicts.has("place-1"), true);
+  assert.deepEqual(matchTeams(state.options.get("place-1")), ["d13-3", "kedr"]);
+});
+
+test("Different matches cannot assign the same team to conflicting bracket sources", () => {
+  const semifinal = updateMatchLineup(arctic, { choice: null, results: [] }, "quarter-2", ["d13-b", null]);
+  assert.throws(() => updateMatchLineup(arctic, semifinal, "quarter-3", [null, "d13-b"]), /другого матча/);
+  const cup = updateMatchLineup(arctic, { choice: null, results: [] }, "super-1", [null, "d13-b"]);
+  assert.throws(() => updateMatchLineup(arctic, cup, "super-2", ["buran", null]), /другого матча/);
 });

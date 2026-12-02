@@ -1,10 +1,10 @@
 import { finalPlacements } from "./placements.js";
 import { loadTournamentProgress, saveTournamentProgress } from "../database.js";
-import { matchTeams, scheduleProgress, updateMatchResult, type MatchResult, type NextChoice,
+import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult, type MatchResult, type NextChoice,
   type Teams, type TournamentProgress } from "./next-match.js";
 import { arctic } from "./arctic.js";
 import { ekids } from "./ekids.js";
-import { recordedOutcome, type Match, type Participant, type Side, type Tournament } from "./model.js";
+import { recordedOutcome, type Match, type Participant, type Tournament } from "./model.js";
 
 const tournaments = [arctic, ekids];
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
@@ -181,27 +181,19 @@ function scheduleTable(
         teams[selection.side] = tournament.nikitaTeamId;
         if (teams[1 - selection.side] === tournament.nikitaTeamId) teams[1 - selection.side] = null;
       }
-      const nikitaSide = teams[0] === tournament.nikitaTeamId ? 0 : teams[1] === tournament.nikitaTeamId ? 1 : -1;
-      let opponent: OpponentEditor | undefined;
-      if (nikitaSide !== -1) {
-        const side = nikitaSide === 0 ? 1 : 0;
-        if (!teams[side]) {
-          const candidates = [...options[side]]
-            .filter((id) => id !== tournament.nikitaTeamId)
-            .map((id) => ({ id, name: teamNames.get(id)! }))
-            .sort((a, b) => a.name.localeCompare(b.name, "ru"));
-          if (candidates.length) {
-            opponent = {
-              side, candidates, current: selection ? state.selectedOpponent : undefined,
-              assign: result ? undefined : (opponentId) => save({
-                ...progress,
-                choice: { matchId: match.id, side: nikitaSide, opponentId },
-              }),
-            };
-            if (opponent.current) teams[side] = opponent.current;
-          }
-        }
+      const legacyOpponent = selection ? state.selectedOpponent : undefined;
+      if (selection && legacyOpponent && !teams[1 - selection.side]) {
+        teams[1 - selection.side] = legacyOpponent;
       }
+      const nikitaSide = teams.indexOf(tournament.nikitaTeamId);
+      const available = state.editableOptions.get(match.id)!;
+      const candidates = ([0, 1] as const).map((side) => {
+        if (selection?.side === side || result?.teams[side] ||
+          (available[side].size === 1 && !progress.lineups?.[match.id]?.[side])) return [];
+        return [...available[side]]
+          .map((id) => ({ id, name: teamNames.get(id)! }))
+          .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+      });
       const outcome = recordedOutcome(result);
       if (result && nikitaSide !== -1) {
         cell.classList.add(outcome === "draw" ? "nikita-draw" : outcome === nikitaSide ? "nikita-win" : "nikita-loss");
@@ -232,30 +224,45 @@ function scheduleTable(
       if (result?.nikitaGoals !== undefined) {
         cell.append(element("div", `Шайбы Никиты: ${result.nikitaGoals}`, "muted"));
       }
-      if (result || teams.every(Boolean) || (nikitaSide !== -1 && nextIds.includes(match.id))) {
-        const action = nikitaSide === -1
-          ? (result ? "Изменить результат" : "Ввести результат")
-          : (result ? "Изменить счёт" : "Ввести счёт");
-        const edit = element("button", "", "match-edit");
-        edit.type = "button";
-        edit.title = action;
-        edit.setAttribute("aria-label", `${action}: ${names.join(" — ")}`);
-        const pencil = element("img", "", "match-edit-icon");
-        pencil.src = new URL("../icons/edit-match.webp", import.meta.url).href;
-        pencil.alt = "";
-        pencil.width = 19;
-        pencil.height = 19;
-        edit.append(pencil);
-        edit.onclick = () => editScore(match, teams, names, nikitaSide !== -1, result, opponent, async (score) => {
-          const updated = updateMatchResult(tournament, progress, score);
+      if (state.lineupConflicts.has(match.id)) {
+        const warning = element("div", "Назначенный состав больше не подходит по сетке.", "muted");
+        cell.append(warning);
+      }
+
+      const action = result ? "Изменить результат" : "Редактировать матч";
+      const edit = element("button", "", "match-edit");
+      edit.type = "button";
+      edit.title = action;
+      edit.setAttribute("aria-label", `${action}: ${names.join(" — ")}`);
+      const pencil = element("img", "", "match-edit-icon");
+      pencil.src = new URL("../icons/edit-match.webp", import.meta.url).href;
+      pencil.alt = "";
+      pencil.width = 19;
+      pencil.height = 19;
+      edit.append(pencil);
+      edit.onclick = () => editScore(
+        match, teams, names, tournament.nikitaTeamId, result, candidates,
+        async (lineup, score) => {
+          const previous = progress.lineups?.[match.id] ?? [null, null];
+          const assigned: Teams = [
+            candidates[0].length ? lineup[0] : state.lineupConflicts.has(match.id) ? null : previous[0],
+            candidates[1].length ? lineup[1] : state.lineupConflicts.has(match.id) ? null : previous[1],
+          ];
+          const next = assigned.some((team, side) => team !== previous[side]) || legacyOpponent
+            ? updateMatchLineup(tournament, progress, match.id, assigned) : progress;
+          if (!score) {
+            if (next !== progress) await save(next);
+            return true;
+          }
+          const updated = updateMatchResult(tournament, next, score);
           if (updated.removed.length && !window.confirm(
             `Изменились участники следующих матчей: ${updated.removed.join(", ")}. Сбросить их счёт?`,
           )) return false;
           await save(updated.progress);
           return true;
-        });
-        matchHeader.append(edit);
-      }
+        },
+      );
+      matchHeader.append(edit);
 
       if (!selection && state.frontier.includes(match)) {
         const eligible = ([0, 1] as const).filter((side) => options[side].has(tournament.nikitaTeamId));
@@ -400,17 +407,10 @@ function openMatchDialog(dialog: HTMLDialogElement): void {
   }
 }
 
-interface OpponentEditor {
-  side: Side;
-  candidates: { id: string; name: string }[];
-  current?: string;
-  assign?: (opponentId?: string) => Promise<void>;
-}
-
 function editScore(
-  match: Match, teams: Teams, names: string[], includesNikita: boolean,
-  result: MatchResult | undefined, opponent: OpponentEditor | undefined,
-  save: (score: MatchResult) => Promise<boolean>,
+  match: Match, teams: Teams, names: string[], nikitaTeamId: string,
+  result: MatchResult | undefined, candidates: { id: string; name: string }[][],
+  save: (lineup: Teams, score?: MatchResult) => Promise<boolean>,
 ): void {
   const dialog = element("dialog", "", "match-dialog");
   const heading = element("h2", match.label);
@@ -420,66 +420,84 @@ function editScore(
   dialog.setAttribute("aria-labelledby", heading.id);
   const form = element("form", "");
   const scoreFields = element("fieldset", "", "match-score-fields");
-  let format: HTMLSelectElement | undefined;
-  if (!includesNikita) {
-    const label = element("label", "Результат матча");
-    const select = element("select", "");
-    for (const [value, text] of [
-      ["score", "Ввести точный счёт"],
-      ["0", `Победа: ${names[0]}`],
-      ["1", `Победа: ${names[1]}`],
-      ["draw", "Ничья"],
-    ]) {
-      const option = element("option", text);
-      option.value = value;
-      select.append(option);
-    }
-    select.value = result?.outcome?.toString() ?? "score";
-    function updateFields(): void {
-      scoreFields.hidden = scoreFields.disabled = select.value !== "score";
-    }
-    select.addEventListener("change", updateFields);
-    updateFields();
-    label.append(select);
-    form.append(label);
-    format = select;
+  const formatLabel = element("label", "Результат матча");
+  const format = element("select", "");
+  for (const [value, text] of [
+    ["score", "Ввести точный счёт"],
+    ["0", "Победа первой команды"],
+    ["1", "Победа второй команды"],
+    ["draw", "Ничья"],
+  ]) {
+    const option = element("option", text);
+    option.value = value;
+    format.append(option);
   }
-  let opponentSelect: HTMLSelectElement | undefined;
-  if (opponent) {
-    opponentSelect = element("select", "");
-    opponentSelect.setAttribute("aria-label", "Соперник");
-    const unknown = element("option", "Пока неизвестен");
-    unknown.value = "";
-    opponentSelect.append(unknown);
-    for (const candidate of opponent.candidates) {
-      const option = element("option", candidate.name);
-      option.value = candidate.id;
-      opponentSelect.append(option);
-    }
-    opponentSelect.value = opponent.current ?? teams[opponent.side] ?? "";
-  }
-  form.append(scoreFields);
+  format.value = result?.outcome?.toString() ?? "score";
+  formatLabel.append(format);
+  form.append(formatLabel, scoreFields);
+
+  const selectors: (HTMLSelectElement | undefined)[] = [];
   const inputs = ([0, 1] as const).map((side) => {
     const input = goalInput(result?.goals?.[side]);
-    if (opponentSelect && opponent?.side === side) {
+    if (candidates[side].length) {
       const row = element("div", "", "match-goal-field");
-      input.setAttribute("aria-label", "Шайбы соперника");
-      row.append(opponentSelect, input);
+      const select = element("select", "");
+      select.setAttribute("aria-label", `Команда ${side + 1}`);
+      const unknown = element("option", "Пока неизвестна");
+      unknown.value = "";
+      select.append(unknown);
+      for (const candidate of candidates[side]) {
+        const option = element("option", candidate.name);
+        option.value = candidate.id;
+        select.append(option);
+      }
+      select.value = teams[side] ?? "";
+      selectors[side] = select;
+      input.setAttribute("aria-label", `Шайбы команды ${side + 1}`);
+      row.append(select, input);
       scoreFields.append(row);
     } else {
-      const label = element("label", teams[side] ? names[side] : "Соперник неизвестен", "match-goal-field");
+      const label = element("label", names[side], "match-goal-field");
       label.append(input);
       scoreFields.append(label);
     }
     return input;
   });
-  let nikitaGoals: HTMLInputElement | undefined;
-  if (includesNikita) {
-    const label = element("label", "Шайбы Никиты (необязательно)", "match-goal-field");
-    nikitaGoals = goalInput(result?.nikitaGoals);
-    label.append(nikitaGoals);
-    form.append(label);
+  const nikitaLabel = element("label", "Шайбы Никиты (необязательно)", "match-goal-field");
+  const nikitaGoals = goalInput(result?.nikitaGoals);
+  nikitaLabel.append(nikitaGoals);
+  form.append(nikitaLabel);
+
+  function selectedTeams(): Teams {
+    return [
+      selectors[0] ? selectors[0].value || null : teams[0],
+      selectors[1] ? selectors[1].value || null : teams[1],
+    ];
   }
+
+  function updateFields(): void {
+    const current = selectedTeams();
+    const includesNikita = current.includes(nikitaTeamId);
+    formatLabel.hidden = includesNikita;
+    if (includesNikita) format.value = "score";
+    for (const side of [0, 1] as const) {
+      const other = current[1 - side];
+      const select = selectors[side];
+      if (select) {
+        for (const option of Array.from(select.options)) {
+          option.disabled = option.value !== "" && option.value === other;
+        }
+      }
+      inputs[side].hidden = inputs[side].disabled = format.value !== "score";
+      const name = select?.value ? select.selectedOptions[0]?.textContent : teams[side] ? names[side] : "";
+      format.options[side + 1].textContent = name ? `Победа: ${name}` :
+        side === 0 ? "Победа первой команды" : "Победа второй команды";
+    }
+    nikitaLabel.hidden = nikitaGoals.disabled = !includesNikita;
+  }
+  format.addEventListener("change", updateFields);
+  selectors.forEach((select) => select?.addEventListener("change", updateFields));
+  updateFields();
 
   const status = element("p", "");
   status.setAttribute("role", "alert");
@@ -516,27 +534,21 @@ function editScore(
     submit.disabled = true;
     cancel.disabled = true;
     try {
-      const outcome = format?.value;
+      const savedTeams = selectedTeams();
+      if (savedTeams[0] && savedTeams[0] === savedTeams[1]) {
+        throw new Error("Выберите две разные команды.");
+      }
+      const lineup: Teams = [selectors[0]?.value || null, selectors[1]?.value || null];
+      const outcome = format.value;
       if (outcome === "0" || outcome === "1" || outcome === "draw") {
-        if (await save({ matchId: match.id, teams, outcome: outcome === "draw" ? outcome : outcome === "0" ? 0 : 1 })) {
-          dialog.close();
-        }
+        if (await save(lineup, {
+          matchId: match.id, teams: savedTeams, outcome: outcome === "draw" ? outcome : outcome === "0" ? 0 : 1,
+        })) dialog.close();
         return;
       }
 
-      const opponentId = opponentSelect?.value || undefined;
-      const savedTeams: [string | null, string | null] = [...teams];
-      if (opponent) savedTeams[opponent.side] = opponentId ?? null;
-
       if (inputs.some((input) => input.value === "")) {
-        if (opponent && savedTeams[opponent.side] !== teams[opponent.side]) {
-          if (result) {
-            if (!(await save({ ...result, teams: savedTeams }))) return;
-          } else {
-            await opponent.assign?.(opponentId);
-          }
-        }
-        dialog.close();
+        if (await save(lineup)) dialog.close();
         return;
       }
 
@@ -545,8 +557,8 @@ function editScore(
         throw new Error("Укажите целое число шайб от 0 до 999.");
       }
       const score: MatchResult = { matchId: match.id, teams: savedTeams, goals };
-      if (nikitaGoals && nikitaGoals.value !== "") score.nikitaGoals = readGoalInput(nikitaGoals);
-      if (await save(score)) dialog.close();
+      if (!nikitaGoals.disabled && nikitaGoals.value !== "") score.nikitaGoals = readGoalInput(nikitaGoals);
+      if (await save(lineup, score)) dialog.close();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Не удалось сохранить счёт.";
     } finally {

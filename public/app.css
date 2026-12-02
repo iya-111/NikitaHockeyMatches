@@ -320,3 +320,5 @@ html.match-dialog-open {
   border: 0;
   padding: 0;
 }
+
+.match-dialog [hidden] { display: none; }
