@@ -285,3 +285,23 @@ test("Unknown goals in a head-to-head draw do not change the goal tiebreak", asy
   ]);
   assert.deepEqual(places.map((teams) => [...teams]), [["A"], ["B"], ["C"]]);
 });
+
+test("A manually assigned EKIDS opponent is kept only while allowed by the bracket", () => {
+  const progress = {
+    choice: { matchId: "upper-a", side: 0, opponentId: "kedr" },
+    results: [
+      score(ekids, "group-1-1", [0, 3]),
+      score(ekids, "group-1-4", [3, 0]),
+      score(ekids, "group-1-6", [3, 0]),
+    ],
+  };
+  const state = scheduleProgress(ekids, progress);
+  assert.equal(state.selectedOpponent, "kedr");
+  assert.equal(scheduleProgress(ekids, {
+    ...progress, choice: { ...progress.choice, opponentId: "avto" },
+  }).selectedOpponent, undefined);
+
+  const update = updateMatchResult(ekids, progress, score(ekids, "upper-a", [3, 1], ["d13-4", "kedr"]));
+  assert.equal(update.progress.choice, null);
+  assert.deepEqual(update.progress.results.at(-1).teams, ["d13-4", "kedr"]);
+});

@@ -15,7 +15,7 @@ const cupRounds = [
 export const arctic: Tournament = {
   id: "arctic-2026-12-05",
   name: "Кубок Арктики",
-  date: "2026-12-07",
+  date: "2026-12-05",
   icon: "🏆",
   nikitaTeamId: "d13-b",
   groups: [

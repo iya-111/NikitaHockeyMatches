@@ -16,6 +16,7 @@ main {
 }
 
 h1 { margin: 0; }
+#tournaments h1[tabindex="-1"]:focus { outline: none; }
 
 #app-version { color: #4b5563; }
 
@@ -105,6 +106,7 @@ h1 { margin: 0; }
 }
 
 .schedule-table {
+  --match-control-width: 2.25rem;
   width: 100%;
   border-spacing: 0;
   text-align: left;
@@ -147,11 +149,36 @@ h1 { margin: 0; }
   .schedule-time-divider { display: none; }
 }
 
+.match-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-block-end: 0.35rem;
+}
+
 .schedule-stage {
-  margin: 0 0 0.35rem;
+  margin: 0;
   color: #4b5563;
   font-size: 0.8rem;
 }
+
+.match-edit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--match-control-width);
+  block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.match-edit:hover { background: #e8eef5; }
+
+.match-edit-icon { mix-blend-mode: multiply; }
 
 .schedule-table td.nikita-next-match {
   background: #ffddb5;
@@ -162,16 +189,20 @@ h1 { margin: 0; }
   background: #e4e6eb;
 }
 
-.nikita-match-team { font-weight: 650; }
-
 .schedule-table td.nikita-win { background: #d7f0db; }
 .schedule-table td.nikita-loss { background: #f9dcdc; }
 .schedule-table td.nikita-draw { background: #fff0a8; }
 
-.match-score {
-  display: block;
-  margin-block-start: 0.35rem;
+.match-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+}
+
+.match-team-goals {
+  inline-size: var(--match-control-width);
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .match-action {
@@ -188,16 +219,49 @@ h1 { margin: 0; }
   cursor: pointer;
 }
 
+html.match-dialog-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.match-dialog-open body {
+  position: fixed;
+  inset: var(--match-page-offset) 0 auto;
+}
+
 .match-dialog {
+  position: fixed;
+  inset: var(--dialog-center-y, 50%) auto auto var(--dialog-center-x, 50%);
+  transform: translate(-50%, -50%);
   box-sizing: border-box;
-  width: min(24rem, 95vw);
+  width: 24rem;
+  max-width: calc(var(--dialog-viewport-width, 100vw) - 2rem);
+  max-height: calc(var(--dialog-viewport-height, 100vh) - 2rem);
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid #aeb9c5;
   border-radius: 0.75rem;
   background: #fff;
   color: #172334;
 }
 
+.match-dialog h2[tabindex="-1"]:focus { outline: none; }
+
 .match-dialog::backdrop { background: #17233480; }
+
+.match-dialog-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.match-save {
+  margin-inline-start: auto;
+  border-color: #94bd9b;
+  background: #d7f0db;
+}
 
 .match-dialog label {
   display: grid;
@@ -205,9 +269,22 @@ h1 { margin: 0; }
   margin-block: 0.75rem;
 }
 
-.match-dialog input {
+.match-dialog .match-goal-field {
+  display: grid;
+  margin-block: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.match-goal-field select { min-width: 0; }
+
+.match-goal-field input {
+  min-width: 0;
   padding: 0.5rem;
   font: inherit;
+  text-align: end;
 }
 
 .placement-table {

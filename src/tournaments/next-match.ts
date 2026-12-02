@@ -11,6 +11,7 @@ export type MatchResult = { matchId: string; teams: Teams } & (
 export interface NextChoice {
   matchId: string;
   side: Side;
+  opponentId?: string;
 }
 
 export interface TournamentProgress {
@@ -129,8 +130,11 @@ export function scheduleProgress(tournament: Tournament, progress: TournamentPro
   const choice = progress.choice;
   const selected = choice && frontier.some((match) => match.id === choice.matchId &&
     options.get(match.id)![choice.side].has(teamId)) ? choice : null;
+  const opponentId = selected?.opponentId;
+  const selectedOpponent = selected && opponentId && opponentId !== teamId &&
+    options.get(selected.matchId)![1 - selected.side].has(opponentId) ? opponentId : undefined;
 
-  return { results, options, remaining, frontier, selected };
+  return { results, options, remaining, frontier, selected, selectedOpponent };
 }
 
 export function updateMatchResult(tournament: Tournament, progress: TournamentProgress, score: MatchResult) {
