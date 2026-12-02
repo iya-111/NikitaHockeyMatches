@@ -1,3 +1,4 @@
+import { remainingNikitaMatchIds } from "./next-match.js";
 import { arctic } from "./arctic.js";
 import { ekids } from "./ekids.js";
 import type { Match, Participant, Tournament } from "./model.js";
@@ -129,8 +130,8 @@ function scheduleTable(tournament: Tournament): HTMLElement {
       for (const participant of match.participants) {
         const name = element("div", participantName(tournament, participant));
         if (participant.kind === "team" && participant.teamId === tournament.nikitaTeamId) {
-          cell.classList.add("nikita-match");
-          name.classList.add("nikita-team");
+          cell.dataset.nikitaMatch = match.id;
+          name.classList.add("nikita-match-team");
         }
         cell.append(name);
       }
@@ -142,11 +143,24 @@ function scheduleTable(tournament: Tournament): HTMLElement {
 }
 
 export function mountTournaments(container: HTMLElement): void {
+  let tournament: Tournament | undefined;
+
+  function updateMatchHighlights(): void {
+    if (!tournament) return;
+    const [next, ...later] = remainingNikitaMatchIds(tournament, new Date());
+    for (const cell of Array.from(container.querySelectorAll<HTMLElement>("[data-nikita-match]"))) {
+      const matchId = cell.dataset.nikitaMatch!;
+      cell.classList.toggle("nikita-next-match", matchId === next);
+      cell.classList.toggle("nikita-later-match", later.includes(matchId));
+    }
+  }
+
   function render(): void {
-    const tournament = tournaments.find((item) => `#${item.id}` === window.location.hash);
+    tournament = tournaments.find((item) => `#${item.id}` === window.location.hash);
     container.replaceChildren();
     if (tournament) {
       showTournament(container, tournament);
+      updateMatchHighlights();
     } else {
       showCatalog(container);
     }
@@ -154,6 +168,8 @@ export function mountTournaments(container: HTMLElement): void {
   }
 
   render();
+  window.setInterval(updateMatchHighlights, 15_000);
+  document.addEventListener("visibilitychange", updateMatchHighlights);
   window.addEventListener("hashchange", () => {
     render();
     const heading = container.querySelector("h1");

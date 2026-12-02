@@ -140,7 +140,13 @@ h1 { margin: 0; }
   font-size: 0.8rem;
 }
 
-.schedule-table td.nikita-match {
-  background: #fff4cf;
-  box-shadow: inset 0 0 0 2px #b77a15;
+.schedule-table td.nikita-next-match {
+  background: #ffddb5;
+  box-shadow: inset 0 0 0 2px #c55308;
 }
+
+.schedule-table td.nikita-later-match {
+  background: #e4e6eb;
+}
+
+.nikita-match-team { font-weight: 650; }

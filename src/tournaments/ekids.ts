@@ -12,7 +12,7 @@ const groupRounds = [
 export const ekids: Tournament = {
   id: "ekids-2026-11-07",
   name: "EKIDS Hockey",
-  date: "2026-11-07",
+  date: "2026-12-07",
   icon: "🏒",
   nikitaTeamId: "d13-4",
   groups: [

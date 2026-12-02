@@ -62,3 +62,13 @@ test("Arctic cup matches draw from the appropriate knockout rounds", () => {
     }
   }
 });
+
+test("Nikita's remaining games advance at the scheduled end in tournament local time", async () => {
+  const { remainingNikitaMatchIds } = await import("../dist/tournaments/next-match.js");
+  const remaining = (now) => remainingNikitaMatchIds(arctic, new Date(now));
+  assert.deepEqual(remaining("2026-12-06T20:00:00Z"), ["group-2-1", "group-2-2"]);
+  assert.deepEqual(remaining("2026-12-07T04:07:59Z"), ["group-2-1", "group-2-2"]);
+  assert.deepEqual(remaining("2026-12-07T04:08:00Z"), ["group-2-2"]);
+  assert.deepEqual(remaining("2026-12-07T04:30:00Z"), []);
+  assert.deepEqual(remaining("2026-12-08T00:00:00Z"), []);
+});
