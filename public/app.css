@@ -96,10 +96,7 @@ h1 { margin: 0; }
   font-weight: 700;
 }
 
-.team-list .nikita-team {
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.35rem;
-}
+.nikita-team-name { color: #a54b10; }
 
 .schedule-scroll {
   overflow-x: auto;
@@ -139,6 +136,16 @@ h1 { margin: 0; }
 }
 
 .schedule-time { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 36rem) {
+  .schedule-table th:first-child {
+    padding-inline: 0.3rem;
+    font-size: 0.8rem;
+  }
+
+  .schedule-time time { display: block; }
+  .schedule-time-divider { display: none; }
+}
 
 .schedule-stage {
   margin: 0 0 0.35rem;

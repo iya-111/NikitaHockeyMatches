@@ -79,10 +79,11 @@ function showTournament(
     const teams = element("ul", "", "team-list");
     for (const team of group.teams) {
       const item = element("li", "");
-      item.append(element("strong", team.name), element("span", team.city, "muted"));
+      const name = element("strong", team.name);
       if (team.id === tournament.nikitaTeamId) {
-        item.classList.add("nikita-team");
+        name.classList.add("nikita-team-name");
       }
+      item.append(name, element("span", team.city, "muted"));
       teams.append(item);
     }
     section.append(element("h3", `Группа ${group.id}`), teams);
@@ -150,8 +151,15 @@ function scheduleTable(
   const body = table.createTBody();
   for (const [time, slot] of [...slots.entries()].sort(([first], [second]) => first.localeCompare(second))) {
     const row = body.insertRow();
-    const timeCell = element("th", time, "schedule-time");
+    const [start, end] = time.split("–");
+    const timeCell = element("th", "", "schedule-time");
     timeCell.scope = "row";
+    timeCell.setAttribute("aria-label", `С ${start} до ${end}`);
+    timeCell.append(
+      element("time", start),
+      element("span", "–", "schedule-time-divider"),
+      element("time", end),
+    );
     row.append(timeCell);
     for (const rink of rinks) {
       const match = slot.get(rink);
