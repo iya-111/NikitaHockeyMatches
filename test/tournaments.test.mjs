@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { arctic } from "../dist/tournaments/arctic.js";
 import { ekids } from "../dist/tournaments/ekids.js";
-import { finalPlacements } from "../dist/tournaments/placements.js";
+import { confirmedPlace, finalPlacements } from "../dist/tournaments/placements.js";
+import { nikitaStatistics } from "../dist/tournaments/statistics.js";
 import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult } from "../dist/tournaments/next-match.js";
 
 for (const [tournament, teamCount, matchCount, nikitaTeam] of [
@@ -183,11 +184,13 @@ test("EKIDS placement games narrow a team's range and assign places after a deci
   };
   const places = () => finalPlacements(ekids, scheduleProgress(ekids, progress));
   assert.deepEqual([...places().get("d13-4")], [1, 2]);
+  assert.equal(confirmedPlace(ekids, scheduleProgress(ekids, progress), ekids.nikitaTeamId), undefined);
   assert.deepEqual([...places().get("d13-3")], [3, 4]);
   progress.results.push(score(ekids, "place-1", [1, 1], ["d13-4", "kedr"]));
   assert.deepEqual([...places().get("d13-4")], [1, 2]);
   progress.results[2] = score(ekids, "place-1", [1, 2], ["d13-4", "kedr"]);
   assert.deepEqual([...places().get("d13-4")], [2]);
+  assert.equal(confirmedPlace(ekids, scheduleProgress(ekids, progress), ekids.nikitaTeamId), 2);
   assert.deepEqual([...places().get("kedr")], [1]);
 });
 
@@ -335,4 +338,15 @@ test("Different matches cannot assign the same team to conflicting bracket sourc
   assert.throws(() => updateMatchLineup(arctic, semifinal, "quarter-3", [null, "d13-b"]), /другого матча/);
   const cup = updateMatchLineup(arctic, { choice: null, results: [] }, "super-1", [null, "d13-b"]);
   assert.throws(() => updateMatchLineup(arctic, cup, "super-2", ["buran", null]), /другого матча/);
+});
+
+test("Nikita statistics include played draws and sum only recorded personal goals", () => {
+  const progress = { choice: null, results: [
+    { ...score(ekids, "group-1-1", [1, 3]), nikitaGoals: 2 },
+    score(ekids, "group-1-4", [0, 1]),
+    { ...score(ekids, "group-1-6", [1, 1]), nikitaGoals: 0 },
+    score(ekids, "group-1-2", [1, 0]),
+  ] };
+  const stats = nikitaStatistics(ekids.nikitaTeamId, scheduleProgress(ekids, progress));
+  assert.deepEqual(stats, { played: 3, wins: 1, losses: 1, goals: 2, matchesWithGoals: 2 });
 });

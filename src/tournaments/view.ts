@@ -1,4 +1,5 @@
-import { finalPlacements } from "./placements.js";
+import { nikitaStatistics } from "./statistics.js";
+import { confirmedPlace, finalPlacements } from "./placements.js";
 import { loadTournamentProgress, saveTournamentProgress } from "../database.js";
 import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult, type MatchResult, type NextChoice,
   type Teams, type TournamentProgress } from "./next-match.js";
@@ -48,7 +49,7 @@ function participantName(tournament: Tournament, participant: Participant): stri
   }
 }
 
-function showCatalog(container: HTMLElement): void {
+function showCatalog(container: HTMLElement, showResults = true): void {
   const list = element("ul", "", "tournament-list");
   for (const tournament of tournaments) {
     const item = element("li", "");
@@ -56,6 +57,22 @@ function showCatalog(container: HTMLElement): void {
     link.href = `#${tournament.id}`;
     const details = element("span", "", "tournament-details");
     details.append(element("strong", tournament.name), date(tournament));
+    if (showResults) {
+      void loadTournamentProgress(tournament.id).then((progress) => {
+        if (!details.isConnected) return;
+        const place = confirmedPlace(tournament, scheduleProgress(tournament, progress), tournament.nikitaTeamId);
+        const team = tournament.groups.flatMap((group) => group.teams).find((team) => team.id === tournament.nikitaTeamId);
+        if (place !== undefined && team) {
+          details.append(element("span", `${team.name} · ${place}-е место`, "tournament-place"));
+          if (place >= 1 && place <= 3) {
+            const trophy = element("span", "🏆", "tournament-trophy");
+            trophy.dataset.place = String(place);
+            trophy.setAttribute("aria-hidden", "true");
+            link.append(trophy);
+          }
+        }
+      }).catch((error: unknown) => console.error("Не удалось загрузить итог турнира.", error));
+    }
     link.append(icon(tournament), details);
     item.append(link);
     list.append(item);
@@ -93,7 +110,31 @@ function showTournament(
   const scheduleHeading = element("h2", "Расписание игр");
   scheduleHeading.id = "schedule-heading";
   const state = scheduleProgress(tournament, progress);
-  container.append(groups, scheduleHeading, scheduleTable(tournament, progress, state, save), placementTable(tournament, state));
+  container.append(
+    groups, scheduleHeading, scheduleTable(tournament, progress, state, save),
+    placementTable(tournament, state), statisticsSection(tournament, state),
+  );
+}
+
+function statisticsSection(tournament: Tournament, state: ReturnType<typeof scheduleProgress>): HTMLElement {
+  const section = element("section", "");
+  const stats = nikitaStatistics(tournament.nikitaTeamId, state);
+  const metrics = element("dl", "", "tournament-statistics");
+  for (const [label, value] of [
+    ["Сыграно матчей", stats.played],
+    ["Победы", stats.wins],
+    ["Поражения", stats.losses],
+    ["Шайбы Никиты", stats.matchesWithGoals || !stats.played ? stats.goals : "—"],
+  ]) {
+    const item = element("div", "", "tournament-panel");
+    item.append(element("dt", String(label)), element("dd", String(value)));
+    metrics.append(item);
+  }
+  section.append(element("h2", "Статистика Никиты"), metrics);
+  if (stats.matchesWithGoals < stats.played) {
+    section.append(element("p", `Шайбы Никиты указаны в ${stats.matchesWithGoals} из ${stats.played} матчей.`, "muted"));
+  }
+  return section;
 }
 
 function scheduleTable(
@@ -595,7 +636,7 @@ export function mountTournaments(container: HTMLElement): void {
       } catch {
         if (id !== renderId) return;
         container.replaceChildren();
-        showCatalog(container);
+        showCatalog(container, false);
         const error = element("p", "Не удалось загрузить результаты турнира.");
         error.setAttribute("role", "alert");
         container.append(error);

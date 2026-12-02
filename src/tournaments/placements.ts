@@ -70,3 +70,8 @@ export function finalPlacements(tournament: Tournament, schedule: Schedule): Map
   }
   return placements;
 }
+
+export function confirmedPlace(tournament: Tournament, schedule: Schedule, teamId: string): number | undefined {
+  const places = finalPlacements(tournament, schedule).get(teamId);
+  return places?.size === 1 ? places.values().next().value : undefined;
+}
