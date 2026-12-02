@@ -620,20 +620,28 @@ function editScore(
   content.append(form, keypad.panel);
   dialog.append(heading, content);
 
-  let startedOutside = false;
-  function isBackdrop(event: MouseEvent): boolean {
-    if (event.target !== dialog) return false;
-    const bounds = dialog.getBoundingClientRect();
-    return event.clientX < bounds.left || event.clientX > bounds.right ||
-      event.clientY < bounds.top || event.clientY > bounds.bottom;
+  dialog.setAttribute("closedby", "any");
+  if (!Reflect.has(dialog, "closedBy")) {
+    let backdropPress: PointerEvent | undefined;
+    function isBackdrop(event: PointerEvent): boolean {
+      const bounds = dialog.getBoundingClientRect();
+      return event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom;
+    }
+    dialog.addEventListener("pointerdown", (event) => {
+      if (event.isPrimary && event.button === 0) {
+        backdropPress = isBackdrop(event) ? event : undefined;
+      }
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      const start = backdropPress;
+      if (!start || start.pointerId !== event.pointerId) return;
+      backdropPress = undefined;
+      const distance = Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY);
+      if (distance < 12 && isBackdrop(event) && !submit.disabled) dialog.close();
+    });
+    dialog.addEventListener("pointercancel", () => { backdropPress = undefined; });
   }
-  dialog.addEventListener("pointerdown", (event) => {
-    startedOutside = isBackdrop(event);
-  });
-  dialog.addEventListener("click", (event) => {
-    if (startedOutside && isBackdrop(event) && !submit.disabled) dialog.close();
-    startedOutside = false;
-  });
 
   dialog.addEventListener("cancel", (event) => {
     if (submit.disabled) event.preventDefault();
