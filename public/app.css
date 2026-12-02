@@ -1,0 +1,18 @@
+:root {
+  color-scheme: dark;
+  background: #10233b;
+  color: #f4f8ff;
+  font-family: system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+main {
+  padding: calc(2.5rem + env(safe-area-inset-top))
+    calc(1.5rem + env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    calc(1.5rem + env(safe-area-inset-left));
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+h1 { margin: 0; }
