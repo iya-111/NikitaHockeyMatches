@@ -6,8 +6,10 @@ import { runInNewContext } from "node:vm";
 test("Service worker precaches the Pages subpath and serves the start page offline", async () => {
   const scope = "https://example.test/NikitaHockeyMatches/";
   const worker = await readFile(new URL("../dist/service-worker.js", import.meta.url), "utf8");
+  const release = await readFile(new URL("../dist/release.js", import.meta.url), "utf8");
   const listeners = new Map();
   const cached = new Map();
+  let activationRequested = false;
   const caches = {
     async open() {
       return {
@@ -27,6 +29,7 @@ test("Service worker precaches the Pages subpath and serves the start page offli
   runInNewContext(worker, {
     URL, Request, caches,
     registration: { scope },
+    async skipWaiting() { activationRequested = true; },
     addEventListener: (name, listener) => listeners.set(name, listener),
     fetch: () => { throw new Error("Offline"); },
   });
@@ -44,4 +47,21 @@ test("Service worker precaches the Pages subpath and serves the start page offli
   assert.ok(cached.has(`${scope}vendor/sql-wasm.wasm`));
   assert.ok(cached.has(`${scope}icons/apple-touch-icon.png`));
   assert.equal(await (await navigation).text(), `${scope}index.html`);
+
+  let version;
+  listeners.get("message")({
+    data: "get-version",
+    ports: [{ postMessage: (value) => { version = value; } }],
+  });
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.ok(release.includes(`const appVersion = "${version}";`));
+  assert.equal(activationRequested, false);
+
+  let activation;
+  listeners.get("message")({
+    data: "apply-update",
+    waitUntil: (promise) => { activation = promise; },
+  });
+  await activation;
+  assert.equal(activationRequested, true);
 });

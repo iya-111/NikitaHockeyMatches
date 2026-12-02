@@ -2,6 +2,7 @@ const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 const scope = worker.registration.scope;
 const cachePrefix = `nikita-hockey-matches:${scope}:`;
 const cacheName = `${cachePrefix}__BUILD_REVISION__`;
+const version = "__APP_VERSION__";
 const assetPaths = ["__BUILD_ASSETS__"];
 const assets = new Set(assetPaths.map((path) => new URL(path, scope).href));
 const index = new URL("index.html", scope).href;
@@ -9,6 +10,14 @@ const index = new URL("index.html", scope).href;
 worker.addEventListener("install", (event) => {
   const requests = [...assets].map((url) => new Request(url, { cache: "reload" }));
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)));
+});
+
+worker.addEventListener("message", (event) => {
+  if (event.data === "get-version") {
+    event.ports[0]?.postMessage(version);
+  } else if (event.data === "apply-update") {
+    event.waitUntil(worker.skipWaiting());
+  }
 });
 
 worker.addEventListener("activate", (event) => {

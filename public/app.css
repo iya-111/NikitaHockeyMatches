@@ -16,3 +16,17 @@ main {
 }
 
 h1 { margin: 0; }
+
+#app-version { color: #c1d3e8; }
+
+#apply-update {
+  min-height: 44px;
+  padding: 0.6em 1em;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #d2e8ff;
+  color: #10233b;
+  font: inherit;
+}
+
+#apply-update:disabled { opacity: 0.65; }

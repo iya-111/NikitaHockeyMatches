@@ -1,4 +1,7 @@
 import { initializeDatabase } from "./database.js";
+import { showRelease, watchForUpdates } from "./release.js";
+
+showRelease();
 
 function reportStartupError(message: string, error: unknown): void {
   console.error(error);
@@ -11,6 +14,7 @@ function reportStartupError(message: string, error: unknown): void {
 
 async function prepareOfflineMode(): Promise<void> {
   const registration = await navigator.serviceWorker.register("./service-worker.js");
+  watchForUpdates(registration, navigator.serviceWorker);
   if (registration.active?.state === "activated") return;
 
   const worker = registration.installing ?? registration.waiting ?? registration.active;

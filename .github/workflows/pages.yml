@@ -2,6 +2,11 @@ name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Application version (X.Y.Z)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -24,6 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          APP_VERSION: ${{ inputs.version }}
       - run: npm test
       - uses: actions/upload-pages-artifact@v4
         with:
