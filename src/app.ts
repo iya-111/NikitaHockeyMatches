@@ -1,8 +1,10 @@
+import { mountDatabaseMenu } from "./database-menu.js";
 import { initializeDatabase } from "./database.js";
 import { showRelease, watchForUpdates } from "./release.js";
 import { mountTournaments } from "./tournaments/view.js";
 
 showRelease();
+mountDatabaseMenu();
 mountTournaments(document.querySelector<HTMLElement>("#tournaments")!);
 
 function reportStartupError(message: string, error: unknown): void {

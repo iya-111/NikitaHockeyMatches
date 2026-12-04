@@ -13,12 +13,22 @@
 </head>
 <body>
   <main>
+    <details class="app-menu">
+      <summary>Меню</summary>
+      <div class="app-menu-panel">
+        <p id="app-version" hidden></p>
+        <button id="apply-update" type="button" hidden></button>
+        <p id="update-status" role="status" hidden></p>
+        <button id="export-database" type="button">Экспортировать базу</button>
+        <button id="import-database" type="button">Импортировать базу</button>
+        <input id="database-file" type="file" accept=".sqlite,.sqlite3,.db,application/vnd.sqlite3" hidden>
+        <p id="database-status" role="status" hidden></p>
+      </div>
+    </details>
     <div id="tournaments"><h1>Турниры</h1></div>
     <p id="offline-progress" role="status">Подготовка офлайн-режима…</p>
     <p id="startup-error" role="alert" hidden></p>
-    <p id="app-version" hidden></p>
-    <button id="apply-update" type="button" hidden></button>
-    <p id="update-status" role="status" hidden></p>
+
   </main>
 </body>
 </html>

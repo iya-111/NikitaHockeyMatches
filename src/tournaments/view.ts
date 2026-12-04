@@ -3,11 +3,9 @@ import { confirmedPlace, finalPlacements, placementAssignments } from "./placeme
 import { loadTournamentProgress, saveTournamentProgress } from "../database.js";
 import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult, type MatchResult, type NextChoice,
   type Teams, type TournamentProgress } from "./next-match.js";
-import { arctic } from "./arctic.js";
-import { ekids } from "./ekids.js";
+import { tournaments } from "./catalog.js";
 import { recordedOutcome, type Match, type MatchOutcome, type Participant, type Tournament } from "./model.js";
 
-const tournaments = [arctic, ekids];
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });

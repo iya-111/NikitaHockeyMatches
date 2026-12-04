@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import initSqlJs from "sql.js";
-import { initializeDatabase, loadTournamentProgress, saveTournamentProgress } from "../dist/database.js";
+import { exportDatabase, importDatabase, initializeDatabase, loadTournamentProgress, saveTournamentProgress } from "../dist/database.js";
 
 test("The SQLite migration preserves the file and tournament progress survives reopening", async (context) => {
   const sqlite = await initSqlJs();
@@ -17,11 +17,13 @@ test("The SQLite migration preserves the file and tournament progress survives r
         result: {
           createObjectStore() {},
           transaction() {
+            let readRequested = false;
             const transaction = {
               abort() {},
               objectStore() {
                 return {
                   get() {
+                    readRequested = true;
                     const read = { result: saved };
                     queueMicrotask(() => {
                       read.onsuccess();
@@ -33,6 +35,7 @@ test("The SQLite migration preserves the file and tournament progress survives r
                   put(data) {
                     saved = data.slice();
                     writes++;
+                    if (!readRequested) queueMicrotask(() => transaction.oncomplete());
                   },
                 };
               },
@@ -94,6 +97,39 @@ test("The SQLite migration preserves the file and tournament progress survives r
   assert.deepEqual(await loadTournamentProgress("other"), empty);
   await assert.rejects(saveTournamentProgress("example", empty, empty), /другой вкладке/);
   assert.deepEqual(await loadTournamentProgress("example"), progress);
+
+  await context.test("Import validates archives before confirmation and replaces saved data only when confirmed", async () => {
+    const backup = await exportDatabase();
+    const extra = { ...empty, bestPlayerOfTournament: true };
+    await saveTournamentProgress("other", empty, extra);
+    const before = saved;
+    assert.equal(await importDatabase(backup, () => false), false);
+    assert.equal(saved, before);
+
+    const incompatible = new sqlite.Database();
+    incompatible.run("PRAGMA user_version = 2");
+    incompatible.run("CREATE TABLE tournament_progress (tournament_id, progress)");
+    const malformedSchema = incompatible.export();
+    incompatible.close();
+
+    const damagedProgress = new sqlite.Database(backup.slice());
+    damagedProgress.run("UPDATE tournament_progress SET progress = 'not-json'");
+    const invalidPayload = damagedProgress.export();
+    damagedProgress.close();
+
+    for (const invalid of [new Uint8Array([0, 1]), malformedSchema, invalidPayload]) {
+      await assert.rejects(importDatabase(invalid, () => assert.fail("Invalid file reached confirmation")), /копией/);
+      assert.equal(saved, before);
+    }
+
+    assert.equal(await importDatabase(backup, () => true), true);
+    assert.deepEqual(await loadTournamentProgress("example"), progress);
+    assert.deepEqual(await loadTournamentProgress("other"), empty);
+
+    saved = new Uint8Array([0, 1]);
+    assert.equal(await importDatabase(backup, () => true), true);
+    assert.deepEqual(await loadTournamentProgress("example"), progress);
+  });
 
   saved = undefined;
   await initializeDatabase();
