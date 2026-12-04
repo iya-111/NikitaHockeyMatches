@@ -74,7 +74,8 @@ h1 { margin: 0; }
   white-space: nowrap;
 }
 
-.tournament-trophy {
+.tournament-trophy,
+.tournament-medal {
   font-size: 1.75rem;
   line-height: 1;
 }
@@ -425,4 +426,12 @@ html.match-dialog-open {
   margin: 0.3rem 0 0;
   color: #85430d;
   font-size: 0.8rem;
+}
+
+.tournament-award {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
 }

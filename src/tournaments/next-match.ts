@@ -19,6 +19,7 @@ export interface TournamentProgress {
   choice: NextChoice | null;
   lineups?: Record<string, Teams>;
   assignedPlaces?: Record<string, number>;
+  bestPlayerOfTournament?: boolean;
 }
 
 type Options = readonly [ReadonlySet<string>, ReadonlySet<string>];
@@ -215,7 +216,11 @@ export function updateMatchResult(tournament: Tournament, progress: TournamentPr
   }
   return {
     removed,
-    progress: { ...progress, results, choice: progress.choice?.matchId === score.matchId ? null : progress.choice },
+    progress: {
+      ...progress,
+      results,
+      choice: progress.choice?.matchId === score.matchId ? null : progress.choice,
+    },
   };
 }
 

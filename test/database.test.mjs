@@ -87,6 +87,7 @@ test("The SQLite migration preserves the file and tournament progress survives r
     choice: { matchId: "second", side: 0, opponentId: "b" },
     lineups: { later: ["a", "b"], future: ["c", null] },
     assignedPlaces: { a: 2 },
+    bestPlayerOfTournament: true,
   };
   await saveTournamentProgress("example", empty, progress);
   assert.deepEqual(await loadTournamentProgress("example"), progress);

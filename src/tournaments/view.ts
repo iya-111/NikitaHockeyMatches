@@ -62,22 +62,30 @@ function showCatalog(container: HTMLElement, showResults = true): void {
     if (showResults) {
       void loadTournamentProgress(tournament.id).then((progress) => {
         if (!details.isConnected) return;
-        const place = confirmedPlace(
-          tournament, scheduleProgress(tournament, progress), tournament.nikitaTeamId, progress.assignedPlaces,
-        );
+        const state = scheduleProgress(tournament, progress);
+        const place = confirmedPlace(tournament, state, tournament.nikitaTeamId, progress.assignedPlaces);
+        const hasAward = progress.bestPlayerOfTournament;
+        if (place === undefined && !hasAward) return;
+
+        const result = element("span", "", "tournament-card-result");
+        if (place !== undefined && place >= 1 && place <= 3) {
+          const trophy = element("span", "🏆", "tournament-trophy");
+          trophy.dataset.place = String(place);
+          trophy.setAttribute("aria-hidden", "true");
+          result.append(trophy);
+        }
+        if (hasAward) {
+          const medal = element("span", "🏅", "tournament-medal");
+          medal.setAttribute("role", "img");
+          medal.setAttribute("aria-label", "Никита — лучший игрок турнира");
+          result.append(medal);
+        }
         if (place !== undefined) {
-          const result = element("span", "", "tournament-card-result");
           const rank = element("strong", String(place), "tournament-place");
           rank.setAttribute("aria-label", `${place}-е место`);
           result.append(rank);
-          if (place >= 1 && place <= 3) {
-            const trophy = element("span", "🏆", "tournament-trophy");
-            trophy.dataset.place = String(place);
-            trophy.setAttribute("aria-hidden", "true");
-            result.prepend(trophy);
-          }
-          link.append(result);
         }
+        link.append(result);
       }).catch((error: unknown) => console.error("Не удалось загрузить итог турнира.", error));
     }
     link.append(icon(tournament), details);
@@ -126,11 +134,14 @@ function showTournament(
   const state = scheduleProgress(tournament, progress);
   container.append(
     teamsSection, scheduleHeading, scheduleTable(tournament, progress, state, save),
-    placementTable(tournament, state, progress, save), statisticsSection(tournament, state),
+    placementTable(tournament, state, progress, save), statisticsSection(tournament, state, progress, save),
   );
 }
 
-function statisticsSection(tournament: Tournament, state: ReturnType<typeof scheduleProgress>): HTMLElement {
+function statisticsSection(
+  tournament: Tournament, state: ReturnType<typeof scheduleProgress>, progress: TournamentProgress,
+  save: (next: TournamentProgress) => Promise<void>,
+): HTMLElement {
   const section = element("section", "");
   const stats = nikitaStatistics(tournament.nikitaTeamId, state);
   const metrics = element("dl", "", "tournament-statistics");
@@ -148,6 +159,25 @@ function statisticsSection(tournament: Tournament, state: ReturnType<typeof sche
   if (stats.matchesWithGoals < stats.played) {
     section.append(element("p", `Шайбы Никиты указаны в ${stats.matchesWithGoals} из ${stats.played} матчей.`, "muted"));
   }
+
+  const awardLabel = element("label", "", "tournament-award");
+  const award = element("input", "");
+  award.type = "checkbox";
+  award.checked = progress.bestPlayerOfTournament ?? false;
+  awardLabel.append(award, "Никита — лучший игрок турнира");
+  const status = element("span", "", "muted");
+  status.setAttribute("role", "status");
+  award.onchange = async () => {
+    award.disabled = true;
+    try {
+      await save({ ...progress, bestPlayerOfTournament: award.checked });
+    } catch (error) {
+      award.checked = progress.bestPlayerOfTournament ?? false;
+      status.textContent = error instanceof Error ? error.message : "Не удалось сохранить награду.";
+      award.disabled = false;
+    }
+  };
+  section.append(awardLabel, status);
   return section;
 }
 
@@ -311,7 +341,7 @@ function scheduleTable(
           }
           const updated = updateMatchResult(tournament, next, score);
           if (updated.removed.length && !window.confirm(
-            `Изменились участники следующих матчей: ${updated.removed.join(", ")}. Сбросить их счёт?`,
+            `Изменились участники следующих матчей: ${updated.removed.join(", ")}. Сбросить их результаты?`,
           )) return false;
           await save(updated.progress);
           return true;

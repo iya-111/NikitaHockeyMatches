@@ -118,6 +118,7 @@ test("A drawn elimination match keeps both paths until the next game is selected
 test("Editing a semifinal checks the participants of saved placement matches", () => {
   const progress = {
     choice: null,
+    bestPlayerOfTournament: true,
     results: [
       score(ekids, "upper-a", [3, 1], ["d13-4", null]),
       score(ekids, "place-1", [2, 0], ["d13-4", null]),
@@ -126,6 +127,7 @@ test("Editing a semifinal checks the participants of saved placement matches", (
   const update = updateMatchResult(ekids, progress, score(ekids, "upper-a", [1, 3], ["d13-4", null]));
   assert.deepEqual(update.removed, ["Матч за 1-е место"]);
   assert.deepEqual(update.progress.results.map((result) => result.matchId), ["upper-a"]);
+  assert.equal(update.progress.bestPlayerOfTournament, true);
 });
 
 test("A saved score with an initially unknown opponent is flagged if a resolved opponent changes", () => {
