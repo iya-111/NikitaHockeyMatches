@@ -416,3 +416,22 @@ test("Confirmed Small Cup participation excludes Big Cup places while a playoff 
   assert.deepEqual([...judges.effective.get("akm-b")], [7]);
   assert.deepEqual([...judges.effective.get("spartak-v")], [9]);
 });
+
+test("Nikita's team can record any outcome without a score and earns the corresponding points", () => {
+  const match = score(ekids, "group-1-1", [0, 0]);
+  const result = { matchId: match.matchId, teams: match.teams, outcome: "draw" };
+  const blank = { choice: null, results: [] };
+  const { progress } = updateMatchResult(ekids, blank, result);
+  const state = scheduleProgress(ekids, progress);
+  assert.deepEqual(state.results.get(match.matchId), result);
+  assert.deepEqual(teamStatistics(state).get(ekids.nikitaTeamId), {
+    played: 1, wins: 0, points: 1, goals: 0, matchesWithScore: 0,
+  });
+  for (const [outcome, wins, points] of [[0, 0, 0], [1, 1, 2]]) {
+    const { progress: next } = updateMatchResult(ekids, blank, { ...result, outcome });
+    const updated = scheduleProgress(ekids, next);
+    assert.deepEqual(teamStatistics(updated).get(ekids.nikitaTeamId), {
+      played: 1, wins, points, goals: 0, matchesWithScore: 0,
+    });
+  }
+});

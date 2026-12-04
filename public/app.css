@@ -305,19 +305,62 @@ html.match-dialog-open {
 .match-dialog .match-goal-field {
   display: grid;
   margin-block: 0.75rem;
-  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   overflow-wrap: anywhere;
 }
 
 .match-goal-field select { min-width: 0; }
 
-.match-goal-field input {
-  min-width: 0;
-  padding: 0.5rem;
+.match-goal-controls,
+.goal-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.goal-stepper input {
+  box-sizing: border-box;
+  width: 2.6rem;
+  min-height: 2.75rem;
+  padding: 0.125rem;
   font: inherit;
-  text-align: end;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-stepper button,
+.match-outcome-button {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #aeb9c5;
+  border-radius: 0.35rem;
+  background: #f6f7f9;
+  color: #172334;
+  font: inherit;
+  cursor: pointer;
+}
+
+.goal-stepper button {
+  min-width: 2.5rem;
+  font-weight: 700;
+}
+
+.match-outcome-button {
+  min-width: 4.25rem;
+  font-size: 0.8rem;
+}
+
+.match-draw-button {
+  display: block;
+  margin-inline-start: auto;
+}
+
+.match-outcome-button[aria-pressed="true"] {
+  border-color: #52779f;
+  background: #deebf8;
+  font-weight: 700;
 }
 
 .placement-scroll { overflow-x: auto; }

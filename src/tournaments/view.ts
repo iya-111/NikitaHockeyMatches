@@ -5,7 +5,7 @@ import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult, typ
   type Teams, type TournamentProgress } from "./next-match.js";
 import { arctic } from "./arctic.js";
 import { ekids } from "./ekids.js";
-import { recordedOutcome, type Match, type Participant, type Tournament } from "./model.js";
+import { recordedOutcome, type Match, type MatchOutcome, type Participant, type Tournament } from "./model.js";
 
 const tournaments = [arctic, ekids];
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
@@ -510,6 +510,26 @@ function readGoalInput(input: HTMLInputElement): number {
   return /^[0-9]{1,3}$/.test(input.value) ? Number(input.value) : NaN;
 }
 
+function goalStepper(input: HTMLInputElement, label: string): HTMLElement {
+  const stepper = element("span", "", "goal-stepper");
+  const [decrease, increase] = ([["−", -1, "Уменьшить"], ["+", 1, "Добавить"]] as const)
+    .map(([sign, delta, action]) => {
+      const button = element("button", sign);
+      button.type = "button";
+      button.setAttribute("aria-label", `${action} шайбу: ${label}`);
+      button.onclick = () => {
+        const current = readGoalInput(input);
+        const next = Math.max(0, Math.min(999, (Number.isNaN(current) ? 0 : current) + delta));
+        if (next === current) return;
+        input.value = String(next);
+        input.dispatchEvent(new Event("input"));
+      };
+      return button;
+    });
+  stepper.append(decrease, input, increase);
+  return stepper;
+}
+
 function scoreKeypad(dialog: HTMLDialogElement, inputs: HTMLInputElement[]) {
   const panel = element("div", "", "score-keypad");
   panel.setAttribute("role", "group");
@@ -551,6 +571,7 @@ function scoreKeypad(dialog: HTMLDialogElement, inputs: HTMLInputElement[]) {
         active.value = String(Number(value));
       }
       replaceValue = false;
+      active.dispatchEvent(new Event("input"));
     });
     panel.append(button);
   }
@@ -635,27 +656,35 @@ function editScore(
   dialog.setAttribute("aria-labelledby", heading.id);
   const form = element("form", "");
   const scoreFields = element("fieldset", "", "match-score-fields");
-  const formatLabel = element("label", "Результат матча");
-  const format = element("select", "");
-  for (const [value, text] of [
-    ["score", "Ввести точный счёт"],
-    ["0", "Победа первой команды"],
-    ["1", "Победа второй команды"],
-    ["draw", "Ничья"],
-  ]) {
-    const option = element("option", text);
-    option.value = value;
-    format.append(option);
+  form.append(scoreFields);
+  let pickedOutcome = result?.outcome;
+  let scoreEdited = false;
+  let personalGoalsEdited = false;
+  const outcomeButtons: HTMLButtonElement[] = [];
+
+  function outcomeButton(text: string, outcome: MatchOutcome): HTMLButtonElement {
+    const button = element("button", text, "match-outcome-button");
+    button.type = "button";
+    button.onclick = () => {
+      pickedOutcome = pickedOutcome === outcome ? undefined : outcome;
+      updateFields();
+    };
+    outcomeButtons.push(button);
+    return button;
   }
-  format.value = result?.outcome?.toString() ?? "score";
-  formatLabel.append(format);
-  form.append(formatLabel, scoreFields);
 
   const selectors: (HTMLSelectElement | undefined)[] = [];
   const inputs = ([0, 1] as const).map((side) => {
-    const input = goalInput(result?.goals?.[side]);
+    const input = goalInput(result?.goals?.[side] ?? 0);
+    const inputLabel = `Шайбы команды ${side + 1}`;
+    input.setAttribute("aria-label", inputLabel);
+    input.addEventListener("input", () => {
+      scoreEdited = true;
+      pickedOutcome = undefined;
+      updateFields();
+    });
+    const row = element("div", "", "match-goal-field");
     if (candidates[side].length) {
-      const row = element("div", "", "match-goal-field");
       const select = element("select", "");
       select.setAttribute("aria-label", `Команда ${side + 1}`);
       const unknown = element("option", "Пока неизвестна");
@@ -668,19 +697,24 @@ function editScore(
       }
       select.value = teams[side] ?? "";
       selectors[side] = select;
-      input.setAttribute("aria-label", `Шайбы команды ${side + 1}`);
-      row.append(select, input);
-      scoreFields.append(row);
+      row.append(select);
     } else {
-      const label = element("label", names[side], "match-goal-field");
-      label.append(input);
-      scoreFields.append(label);
+      row.append(element("span", names[side]));
     }
+    const controls = element("span", "", "match-goal-controls");
+    controls.append(goalStepper(input, inputLabel), outcomeButton("Победа", side));
+    row.append(controls);
+    scoreFields.append(row);
     return input;
   });
-  const nikitaLabel = element("label", "Шайбы Никиты (необязательно)", "match-goal-field");
-  const nikitaGoals = goalInput(result?.nikitaGoals);
-  nikitaLabel.append(nikitaGoals);
+  const drawButton = outcomeButton("Ничья", "draw");
+  drawButton.classList.add("match-draw-button");
+  form.append(drawButton);
+  const nikitaLabel = element("div", "", "match-goal-field");
+  const nikitaGoals = goalInput(result?.nikitaGoals ?? 0);
+  nikitaGoals.setAttribute("aria-label", "Шайбы Никиты");
+  nikitaGoals.addEventListener("input", () => { personalGoalsEdited = true; });
+  nikitaLabel.append(element("span", "Шайбы Никиты"), goalStepper(nikitaGoals, "Никита"));
   form.append(nikitaLabel);
 
   function selectedTeams(): Teams {
@@ -695,8 +729,6 @@ function editScore(
   function updateFields(): void {
     const current = selectedTeams();
     const includesNikita = current.includes(nikitaTeamId);
-    formatLabel.hidden = includesNikita;
-    if (includesNikita) format.value = "score";
     for (const side of [0, 1] as const) {
       const other = current[1 - side];
       const select = selectors[side];
@@ -705,15 +737,16 @@ function editScore(
           option.disabled = option.value !== "" && option.value === other;
         }
       }
-      inputs[side].hidden = inputs[side].disabled = format.value !== "score";
       const name = select?.value ? select.selectedOptions[0]?.textContent : teams[side] ? names[side] : "";
-      format.options[side + 1].textContent = name ? `Победа: ${name}` :
-        side === 0 ? "Победа первой команды" : "Победа второй команды";
+      outcomeButtons[side].setAttribute("aria-label", name ? `Победа: ${name}` : `Победа команды ${side + 1}`);
     }
+    ([0, 1, "draw"] as const).forEach((outcome, index) => {
+      const button = outcomeButtons[index];
+      button.setAttribute("aria-pressed", String(pickedOutcome === outcome));
+    });
     nikitaLabel.hidden = nikitaGoals.disabled = !includesNikita;
     keypad.update();
   }
-  format.addEventListener("change", updateFields);
   selectors.forEach((select) => select?.addEventListener("change", updateFields));
   updateFields();
 
@@ -767,15 +800,15 @@ function editScore(
         throw new Error("Выберите две разные команды.");
       }
       const lineup: Teams = [selectors[0]?.value || null, selectors[1]?.value || null];
-      const outcome = format.value;
-      if (outcome === "0" || outcome === "1" || outcome === "draw") {
-        if (await save(lineup, {
-          matchId: match.id, teams: savedTeams, outcome: outcome === "draw" ? outcome : outcome === "0" ? 0 : 1,
-        })) dialog.close();
+      if (pickedOutcome !== undefined) {
+        if (await save(lineup, { matchId: match.id, teams: savedTeams, outcome: pickedOutcome })) dialog.close();
         return;
       }
 
-      if (inputs.some((input) => input.value === "")) {
+      const emptyGoals = inputs.filter((input) => input.value === "").length;
+      if (emptyGoals === 1) throw new Error("Заполните оба поля счёта или оставьте оба пустыми.");
+      if (emptyGoals === 2 ||
+        (!result?.goals && !scoreEdited && !personalGoalsEdited)) {
         if (await save(lineup)) dialog.close();
         return;
       }
@@ -785,7 +818,10 @@ function editScore(
         throw new Error("Укажите целое число шайб от 0 до 999.");
       }
       const score: MatchResult = { matchId: match.id, teams: savedTeams, goals };
-      if (!nikitaGoals.disabled && nikitaGoals.value !== "") score.nikitaGoals = readGoalInput(nikitaGoals);
+      if (!nikitaGoals.disabled && nikitaGoals.value !== "" &&
+        (personalGoalsEdited || result?.nikitaGoals !== undefined)) {
+        score.nikitaGoals = readGoalInput(nikitaGoals);
+      }
       if (await save(lineup, score)) dialog.close();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Не удалось сохранить счёт.";

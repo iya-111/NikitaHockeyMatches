@@ -182,9 +182,6 @@ export function scheduleProgress(tournament: Tournament, progress: TournamentPro
 }
 
 export function updateMatchResult(tournament: Tournament, progress: TournamentProgress, score: MatchResult) {
-  if (!score.goals && score.teams.includes(tournament.nikitaTeamId)) {
-    throw new Error("Для матча команды Никиты укажите точный счёт.");
-  }
   if (score.goals && score.nikitaGoals !== undefined) {
     const side = score.teams.indexOf(tournament.nikitaTeamId);
     if (side === -1 || !Number.isInteger(score.nikitaGoals) ||
