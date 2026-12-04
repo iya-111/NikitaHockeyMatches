@@ -18,6 +18,7 @@ export interface TournamentProgress {
   results: MatchResult[];
   choice: NextChoice | null;
   lineups?: Record<string, Teams>;
+  assignedPlaces?: Record<string, number>;
 }
 
 type Options = readonly [ReadonlySet<string>, ReadonlySet<string>];

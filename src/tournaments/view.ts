@@ -1,5 +1,5 @@
-import { nikitaStatistics } from "./statistics.js";
-import { confirmedPlace, finalPlacements } from "./placements.js";
+import { nikitaStatistics, teamStatistics } from "./statistics.js";
+import { confirmedPlace, finalPlacements, placementAssignments } from "./placements.js";
 import { loadTournamentProgress, saveTournamentProgress } from "../database.js";
 import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult, type MatchResult, type NextChoice,
   type Teams, type TournamentProgress } from "./next-match.js";
@@ -60,7 +60,9 @@ function showCatalog(container: HTMLElement, showResults = true): void {
     if (showResults) {
       void loadTournamentProgress(tournament.id).then((progress) => {
         if (!details.isConnected) return;
-        const place = confirmedPlace(tournament, scheduleProgress(tournament, progress), tournament.nikitaTeamId);
+        const place = confirmedPlace(
+          tournament, scheduleProgress(tournament, progress), tournament.nikitaTeamId, progress.assignedPlaces,
+        );
         const team = tournament.groups.flatMap((group) => group.teams).find((team) => team.id === tournament.nikitaTeamId);
         if (place !== undefined && team) {
           details.append(element("span", `${team.name} · ${place}-е место`, "tournament-place"));
@@ -119,7 +121,7 @@ function showTournament(
   const state = scheduleProgress(tournament, progress);
   container.append(
     teamsSection, scheduleHeading, scheduleTable(tournament, progress, state, save),
-    placementTable(tournament, state), statisticsSection(tournament, state),
+    placementTable(tournament, state, progress, save), statisticsSection(tournament, state),
   );
 }
 
@@ -334,7 +336,7 @@ function scheduleTable(
 }
 
 function placementLabel(places: number[], teamCount: number): string {
-  if (places.length === 0 || places.length === teamCount) return "Не определено";
+  if (places.length === 0 || places.length === teamCount) return "—";
 
   const ranges: string[] = [];
   let start = places[0];
@@ -351,7 +353,10 @@ function placementLabel(places: number[], teamCount: number): string {
   return ranges.join(", ");
 }
 
-function placementTable(tournament: Tournament, state: ReturnType<typeof scheduleProgress>): HTMLElement {
+function placementTable(
+  tournament: Tournament, state: ReturnType<typeof scheduleProgress>, progress: TournamentProgress,
+  save: (next: TournamentProgress) => Promise<void>,
+): HTMLElement {
   const section = element("section", "", "placement-section");
   const heading = element("h2", "Итоговые места");
   heading.id = "placements-heading";
@@ -359,16 +364,21 @@ function placementTable(tournament: Tournament, state: ReturnType<typeof schedul
   table.setAttribute("aria-labelledby", heading.id);
 
   const header = table.createTHead().insertRow();
-  for (const text of ["Место", "Команда"]) {
+  for (const text of ["Место", "Команда", "Матчи", "Победы", "Очки", "Шайбы"]) {
     const cell = element("th", text);
     cell.scope = "col";
     header.append(cell);
   }
 
-  const placements = finalPlacements(tournament, state);
+  const calculated = finalPlacements(tournament, state);
+  const saved = progress.assignedPlaces ?? {};
+  const { effective, available, active, conflicts } = placementAssignments(calculated, saved);
+  const status = element("p", "", "muted");
+  status.setAttribute("role", "status");
+  const totals = teamStatistics(state);
   const teams = tournament.groups.flatMap((group) => group.teams).map((team) => ({
     team,
-    places: [...placements.get(team.id)!].sort((a, b) => a - b),
+    places: [...effective.get(team.id)!].sort((a, b) => a - b),
   }));
   teams.sort((a, b) => {
     const first = (places: number[]) =>
@@ -379,16 +389,75 @@ function placementTable(tournament: Tournament, state: ReturnType<typeof schedul
   const body = table.createTBody();
   for (const { team, places } of teams) {
     const row = body.insertRow();
-    row.insertCell().textContent = placementLabel(places, teams.length);
+    const placeCell = row.insertCell();
+    const label = placementLabel(places, teams.length);
+    const allowed = [...available.get(team.id)!].sort((a, b) => a - b);
+    const manual = active.get(team.id);
+    const conflict = conflicts.has(team.id);
+    if ((allowed.length > 0 && calculated.get(team.id)!.size > 1) || manual !== undefined || conflict) {
+      const select = element("select", "", "placement-select");
+      select.setAttribute("aria-label", `Итоговое место: ${team.name}`);
+      select.title = label === "—" ? "Место не определено" : label;
+      const automatic = element("option", manual === undefined ? label : "Авто");
+      automatic.value = "";
+      select.append(automatic);
+      for (const place of allowed) {
+        const value = String(place);
+        const option = element("option", value);
+        option.value = value;
+        select.append(option);
+      }
+      if (conflict) {
+        const invalid = element("option", "Сбросить назначение");
+        invalid.value = "clear";
+        select.append(invalid);
+      }
+      select.value = manual?.toString() ?? "";
+      select.onchange = async () => {
+        select.disabled = true;
+        const assignedPlaces = { ...saved };
+        if (select.value === "" || select.value === "clear") delete assignedPlaces[team.id];
+        else assignedPlaces[team.id] = Number(select.value);
+        try {
+          await save({ ...progress, assignedPlaces });
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : "Не удалось сохранить место.";
+          select.value = manual?.toString() ?? "";
+          select.disabled = false;
+        }
+      };
+      placeCell.prepend(select);
+    } else {
+      placeCell.textContent = label;
+    }
     const name = element("th", team.name);
     name.scope = "row";
+    if (conflict) {
+      name.append(element("p", `Назначенное место (${saved[team.id]}-е) противоречит результатам.`, "placement-conflict"));
+    }
     row.append(name);
+    const stats = totals.get(team.id);
+    let goals = String(stats?.goals ?? 0);
+    if (stats && stats.matchesWithScore < stats.played) {
+      goals = stats.matchesWithScore > 0 ? `≥ ${stats.goals}` : "—";
+    }
+    for (const value of [stats?.played ?? 0, stats?.wins ?? 0, stats?.points ?? 0, goals]) {
+      row.insertCell().textContent = String(value);
+    }
     if (team.id === tournament.nikitaTeamId) {
       row.classList.add("nikita-team");
     }
   }
 
-  section.append(heading, element("p", "Диапазоны мест предварительные, пока часть результатов неизвестна.", "muted"), table);
+  const scroll = element("div", "", "placement-scroll");
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "region");
+  scroll.setAttribute("aria-labelledby", heading.id);
+  scroll.append(table);
+  section.append(heading, element("p", "Если очки равны, укажите итоговые места по решению судей.", "muted"), status, scroll);
+  if ([...totals.values()].some((stats) => stats.matchesWithScore < stats.played)) {
+    section.append(element("p", "≥ — сумма по известным счетам. Прочерк — точных счетов пока нет.", "muted"));
+  }
   return section;
 }
 

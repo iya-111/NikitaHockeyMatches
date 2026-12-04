@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { arctic } from "../dist/tournaments/arctic.js";
 import { ekids } from "../dist/tournaments/ekids.js";
-import { confirmedPlace, finalPlacements } from "../dist/tournaments/placements.js";
-import { nikitaStatistics } from "../dist/tournaments/statistics.js";
+import { confirmedPlace, finalPlacements, placementAssignments } from "../dist/tournaments/placements.js";
+import { nikitaStatistics, teamStatistics } from "../dist/tournaments/statistics.js";
 import { matchTeams, scheduleProgress, updateMatchLineup, updateMatchResult } from "../dist/tournaments/next-match.js";
 
 for (const [tournament, teamCount, matchCount, nikitaTeam] of [
@@ -156,7 +156,7 @@ test("The result between other Arctic teams can change Nikita's group place and 
   };
 
   assert.deepEqual(nextAfter([0, 1]), ["quarter-2"]);
-  assert.deepEqual(nextAfter([2, 1]), ["quarter-3"]);
+  assert.deepEqual(nextAfter([2, 1]), ["quarter-2", "quarter-3", "semi-1"]);
 });
 
 test("Nikita's individual goals are optional and cannot exceed his team's score", () => {
@@ -194,7 +194,7 @@ test("EKIDS placement games narrow a team's range and assign places after a deci
   assert.deepEqual([...places().get("kedr")], [1]);
 });
 
-test("Arctic cup places use their overall ranges, points and goals as scores arrive", () => {
+test("Arctic cup places use their overall ranges and points as scores arrive", () => {
   const lineups = {
     super: ["d13-b", "buran", "akm-a"],
     big: ["akm-b", "spartak-a", "spartak-b"],
@@ -218,19 +218,19 @@ test("Arctic cup places use their overall ranges, points and goals as scores arr
 
   results.set("super-2", { goals: [2, 0] });
   results.set("super-1", { goals: [1, 0] });
-  assert.deepEqual([...places().get("d13-b")], [1, 2]);
-  assert.deepEqual([...places().get("buran")], [1, 2]);
-  assert.deepEqual([...places().get("akm-a")], [3]);
+  for (const id of ["d13-b", "buran", "akm-a"]) {
+    assert.deepEqual([...places().get(id)], [1, 2, 3]);
+  }
 });
 
-test("Partial cup standings exclude first place when a tied rival already has more goals", async () => {
+test("Partial cup standings keep first place possible even if a tied rival has more goals", async () => {
   const { possibleRanks } = await import("../dist/tournaments/ranking.js");
   const places = possibleRanks(["A", "B", "C"], [
     { sides: [0, 1], goals: [10, 0] },
     { sides: [2, 0], goals: [11, 0] },
     { sides: [1, 2] },
   ]);
-  assert.equal(places[0].has("A"), false);
+  assert.equal(places[0].has("A"), true);
   assert.equal(places[1].has("A"), true);
 });
 
@@ -249,17 +249,17 @@ test("Other teams' outcome-only results determine group points and update the ne
   assert.deepEqual(scheduleProgress(arctic, win).frontier.map((match) => match.id), ["quarter-2"]);
   assert.deepEqual(scheduleProgress(arctic, draw).frontier.map((match) => match.id), ["quarter-2"]);
   const exact = updateMatchResult(arctic, draw, score(arctic, "group-2-3", [2, 1])).progress;
-  assert.deepEqual(scheduleProgress(arctic, exact).frontier.map((match) => match.id), ["quarter-3"]);
+  assert.deepEqual(scheduleProgress(arctic, exact).frontier.map((match) => match.id), ["quarter-2", "quarter-3", "semi-1"]);
 });
 
-test("An outcome without goals advances a winner and preserves uncertainty on goal tiebreaks", async () => {
+test("An outcome without goals advances a winner and preserves uncertainty on tied points", async () => {
   const { possibleRanks } = await import("../dist/tournaments/ranking.js");
   const places = possibleRanks(["A", "B", "C"], [
     { sides: [0, 1], goals: [1, 0] },
     { sides: [2, 0], goals: [2, 0] },
     { sides: [1, 2], outcome: 0 },
   ]);
-  assert.equal(places[0].has("A"), false);
+  assert.equal(places[0].has("A"), true);
   assert.equal(places[0].has("B"), true);
   assert.equal(places[0].has("C"), true);
 
@@ -279,14 +279,14 @@ test("An outcome without goals advances a winner and preserves uncertainty on go
   assert.equal(final.get("avto").has(2), true);
 });
 
-test("Unknown goals in a head-to-head draw do not change the goal tiebreak", async () => {
+test("A head-to-head draw leaves teams tied on points despite different goal totals", async () => {
   const { possibleRanks } = await import("../dist/tournaments/ranking.js");
   const places = possibleRanks(["A", "B", "C"], [
     { sides: [0, 2], goals: [5, 0] },
     { sides: [1, 2], goals: [1, 0] },
     { sides: [0, 1], outcome: "draw" },
   ]);
-  assert.deepEqual(places.map((teams) => [...teams]), [["A"], ["B"], ["C"]]);
+  assert.deepEqual(places.map((teams) => [...teams]), [["A", "B"], ["A", "B"], ["C"]]);
 });
 
 test("A manually assigned EKIDS opponent is kept only while allowed by the bracket", () => {
@@ -349,4 +349,68 @@ test("Nikita statistics include played draws and sum only recorded personal goal
   ] };
   const stats = nikitaStatistics(ekids.nikitaTeamId, scheduleProgress(ekids, progress));
   assert.deepEqual(stats, { played: 3, wins: 1, losses: 1, goals: 2, matchesWithGoals: 2 });
+});
+
+test("Team totals include every played stage and count outcome-only matches without inventing goals", () => {
+  const progress = { choice: null, results: [
+    score(ekids, "group-1-1", [0, 3]),
+    score(ekids, "group-1-3", [2, 1]),
+    { matchId: "upper-a", teams: ["avto", "kedr"], outcome: 0 },
+    { matchId: "place-1", teams: ["avto", null], outcome: "draw" },
+  ] };
+  const totals = teamStatistics(scheduleProgress(ekids, progress));
+  assert.deepEqual(totals.get("avto"), { played: 4, wins: 2, points: 5, goals: 2, matchesWithScore: 2 });
+  assert.deepEqual(totals.get("kedr"), { played: 1, wins: 0, points: 0, goals: 0, matchesWithScore: 0 });
+  assert.deepEqual(totals.get("d13-4"), { played: 1, wins: 1, points: 2, goals: 3, matchesWithScore: 1 });
+  assert.equal(totals.has("sputnik"), false);
+});
+
+test("Manual placements reserve a unique place and leave each other team a valid option", () => {
+  const ranges = new Map([
+    ["a", new Set([1, 2, 3])],
+    ["b", new Set([1, 2])],
+    ["c", new Set([1, 2])],
+  ]);
+  assert.deepEqual([...placementAssignments(ranges).available.get("a")], [3]);
+
+  const assigned = placementAssignments(ranges, { b: 2, c: 2 });
+  assert.deepEqual([...assigned.active], [["b", 2]]);
+  assert.deepEqual([...assigned.conflicts], ["c"]);
+  assert.deepEqual([...assigned.effective.get("c")], [1, 2]);
+  assert.deepEqual([...assigned.available.get("c")], [1]);
+  assert.deepEqual([...placementAssignments(ranges).available.get("c")], [1, 2]);
+});
+
+test("An EKIDS manual place appears in the catalog until a saved final overrides it", () => {
+  const progress = { choice: null, assignedPlaces: { "d13-4": 1 }, results: [
+    score(ekids, "upper-a", [3, 1], ["d13-4", "d13-3"]),
+    score(ekids, "upper-b", [2, 0], ["kedr", "avto"]),
+  ] };
+  const place = () => confirmedPlace(ekids, scheduleProgress(ekids, progress), ekids.nikitaTeamId, progress.assignedPlaces);
+  assert.equal(place(), 1);
+  progress.results.push(score(ekids, "place-1", [1, 2], ["d13-4", "kedr"]));
+  assert.equal(place(), 2);
+  const calculated = finalPlacements(ekids, scheduleProgress(ekids, progress));
+  const assignments = placementAssignments(calculated, progress.assignedPlaces);
+  assert.equal(assignments.conflicts.has("d13-4"), true);
+  assert.deepEqual([...assignments.effective.get("d13-4")], [2]);
+});
+
+test("Confirmed Small Cup participation excludes Big Cup places while a playoff score is missing", () => {
+  const progress = { choice: null, results: [
+    score(arctic, "group-3-1", [5, 3]),
+    score(arctic, "group-3-2", [1, 0]),
+    { matchId: "quarter-3", teams: [null, "spartak-v"], outcome: 0 },
+    { matchId: "semi-3", teams: ["akm-a", null], outcome: 0 },
+    score(arctic, "small-1", [3, 1], ["spartak-v", "d13-b"]),
+    score(arctic, "small-2", [1, 0], ["d13-b", "akm-b"]),
+    { matchId: "small-3", teams: ["akm-b", "spartak-v"], outcome: 0 },
+  ] };
+  const places = finalPlacements(arctic, scheduleProgress(arctic, progress));
+  assert.deepEqual([...places.get("akm-b")], [7, 8, 9]);
+  assert.deepEqual([...places.get("spartak-v")], [7, 8, 9]);
+  const judges = placementAssignments(places, { "akm-b": 7, "d13-b": 8, "spartak-v": 9 });
+  assert.equal(judges.conflicts.size, 0);
+  assert.deepEqual([...judges.effective.get("akm-b")], [7]);
+  assert.deepEqual([...judges.effective.get("spartak-v")], [9]);
 });

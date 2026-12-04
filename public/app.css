@@ -312,6 +312,8 @@ html.match-dialog-open {
   text-align: end;
 }
 
+.placement-scroll { overflow-x: auto; }
+
 .placement-table {
   width: 100%;
   border-spacing: 0;
@@ -325,6 +327,17 @@ html.match-dialog-open {
 .placement-table td {
   padding: 0.65rem 0.75rem;
   vertical-align: top;
+}
+
+.placement-table tr > :first-child {
+  width: 1%;
+  padding-inline: 0.4rem;
+}
+
+.placement-table tr > :nth-child(n + 3) {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .placement-table thead { background: #f6f7f9; }
@@ -393,4 +406,16 @@ html.match-dialog-open {
 .match-goal-field input.score-keypad-active {
   outline: 2px solid #486b92;
   outline-offset: 1px;
+}
+
+.placement-select {
+  width: 4.25rem;
+  min-height: 2rem;
+  font: inherit;
+}
+
+.placement-conflict {
+  margin: 0.3rem 0 0;
+  color: #85430d;
+  font-size: 0.8rem;
 }
