@@ -82,13 +82,18 @@ function showCatalog(container: HTMLElement, showResults = true): void {
 
 function showTournament(
   container: HTMLElement, tournament: Tournament, progress: TournamentProgress,
-  save: (next: TournamentProgress) => Promise<void>,
+  save: (next: TournamentProgress) => Promise<void>, teamsOpen: boolean,
 ): void {
   const back = element("a", "← Все турниры", "tournament-back");
   back.href = "#";
   const heading = element("h1", "");
   heading.append(icon(tournament), tournament.name);
-  container.append(back, heading, date(tournament), element("h2", "Команды"));
+  container.append(back, heading, date(tournament));
+
+  const teamsSection = element("details", "", "tournament-teams");
+  teamsSection.open = teamsOpen;
+  const summary = element("summary", "");
+  summary.append(element("h2", "Команды"));
 
   const groups = element("div", "", "team-groups");
   for (const group of tournament.groups) {
@@ -107,11 +112,13 @@ function showTournament(
     groups.append(section);
   }
 
+  teamsSection.append(summary, groups);
+
   const scheduleHeading = element("h2", "Расписание игр");
   scheduleHeading.id = "schedule-heading";
   const state = scheduleProgress(tournament, progress);
   container.append(
-    groups, scheduleHeading, scheduleTable(tournament, progress, state, save),
+    teamsSection, scheduleHeading, scheduleTable(tournament, progress, state, save),
     placementTable(tournament, state), statisticsSection(tournament, state),
   );
 }
@@ -702,11 +709,12 @@ export function mountTournaments(container: HTMLElement): void {
         const progress = await loadTournamentProgress(tournament.id);
         if (id !== renderId) return;
         const horizontalScroll = container.querySelector(".schedule-scroll")?.scrollLeft ?? 0;
+        const teamsOpen = container.querySelector<HTMLDetailsElement>(".tournament-teams")?.open ?? false;
         container.replaceChildren();
         showTournament(container, tournament, progress, async (next) => {
           await saveTournamentProgress(tournament.id, progress, next);
           if (id === renderId) await render();
-        });
+        }, teamsOpen);
         const scroll = container.querySelector(".schedule-scroll");
         if (scroll) scroll.scrollLeft = horizontalScroll;
       } catch {
