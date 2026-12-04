@@ -57,21 +57,26 @@ function showCatalog(container: HTMLElement, showResults = true): void {
     link.href = `#${tournament.id}`;
     const details = element("span", "", "tournament-details");
     details.append(element("strong", tournament.name), date(tournament));
+    const team = tournament.groups.flatMap((group) => group.teams).find((team) => team.id === tournament.nikitaTeamId);
+    if (team) details.append(element("span", team.name, "muted"));
     if (showResults) {
       void loadTournamentProgress(tournament.id).then((progress) => {
         if (!details.isConnected) return;
         const place = confirmedPlace(
           tournament, scheduleProgress(tournament, progress), tournament.nikitaTeamId, progress.assignedPlaces,
         );
-        const team = tournament.groups.flatMap((group) => group.teams).find((team) => team.id === tournament.nikitaTeamId);
-        if (place !== undefined && team) {
-          details.append(element("span", `${team.name} · ${place}-е место`, "tournament-place"));
+        if (place !== undefined) {
+          const result = element("span", "", "tournament-card-result");
+          const rank = element("strong", String(place), "tournament-place");
+          rank.setAttribute("aria-label", `${place}-е место`);
+          result.append(rank);
           if (place >= 1 && place <= 3) {
             const trophy = element("span", "🏆", "tournament-trophy");
             trophy.dataset.place = String(place);
             trophy.setAttribute("aria-hidden", "true");
-            link.append(trophy);
+            result.prepend(trophy);
           }
+          link.append(result);
         }
       }).catch((error: unknown) => console.error("Не удалось загрузить итог турнира.", error));
     }
